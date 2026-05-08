@@ -1,0 +1,20 @@
+[Unit]
+Description=GPU Hot Hub Dashboard Center
+After=network.target
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/gpu-hot-hub
+Environment="PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="GPU_HOT_TOKEN=change-me"
+
+# Adjust the path to uvicorn if installed in a virtual environment
+# e.g., ExecStart=/opt/gpu-hot-hub/venv/bin/uvicorn center:app --host 0.0.0.0 --port 8080
+ExecStart=/usr/bin/env uvicorn center:app --host 0.0.0.0 --port 8080
+
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

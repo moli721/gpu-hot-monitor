@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU Hot Hub Dashboard</title>
+    <script src="/static/chart.umd.min.js"></script>
+    <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"><\/script>');</script>
+    <script>window.Chart || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"><\/script>');</script>
+    <style>
+        :root {
+            --bg-base: #0B0F14;
+            --bg-panel: #111827;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --bg-card-hover: rgba(255, 255, 255, 0.07);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(255, 255, 255, 0.15);
+            --text-main: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --text-weak: #64748B;
+            --primary: #60A5FA;
+            --success: #34D399;
+            --warning: #FBBF24;
+            --danger: #F87171;
+            --offline: #64748B;
+            --chart-util: #60A5FA;
+            --chart-mem: #A78BFA;
+            --chart-temp: #FBBF24;
+            --chart-power: #34D399;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 1.5rem;
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            height: 56px;
+            flex-shrink: 0;
+        }
+
+        .header-title {
+            font-size: 1.05rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            letter-spacing: -0.01em;
+        }
+
+        .header-status {
+            display: flex;
+            gap: 1.5rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            align-items: center;
+            font-weight: 500;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--success);
+            display: inline-block;
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .dot.offline {
+            background-color: var(--warning);
+            box-shadow: 0 0 8px var(--warning);
+        }
+
+        .layout-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 240px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            padding: 1.5rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            background-color: var(--bg-base);
+        }
+
+        .chart-panel {
+            width: 460px;
+            background-color: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .chart-panel.active {
+            display: flex;
+        }
+
+        @media (max-width: 1200px) {
+            .chart-panel.active {
+                position: fixed;
+                right: 0;
+                top: 56px;
+                bottom: 0;
+                z-index: 100;
+                box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
+            }
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-box {
+            background-color: var(--bg-card);
+            padding: 1rem 1.25rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-box::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: var(--text-weak);
+        }
+
+        .stat-box.success::before {
+            background: var(--success);
+        }
+
+        .stat-box.primary::before {
+            background: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            letter-spacing: 0.02em;
+        }
+
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--text-main);
+            font-family: "SF Pro Display", sans-serif;
+            letter-spacing: -0.02em;
+        }
+
+        .nodes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 1rem;
+        }
+
+        .node-card {
+            background-color: var(--bg-card);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            position: relative;
+        }
+
+        .node-card:hover {
+            background-color: var(--bg-card-hover);
+            border-color: var(--border-hover);
+        }
+
+        .node-card.selected {
+            border-color: rgba(96, 165, 250, 0.4);
+            background-color: rgba(96, 165, 250, 0.05);
+            box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4);
+        }
+
+        .node-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .node-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .node-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            letter-spacing: -0.01em;
+        }
+
+        .node-host {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: "SF Mono", "Menlo", monospace;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border: 1px solid transparent;
+        }
+
+        .status-badge.online {
+            background-color: rgba(52, 211, 153, 0.1);
+            color: var(--success);
+            border-color: rgba(52, 211, 153, 0.2);
+        }
+
+        .status-badge.offline,
+        .status-badge.stale {
+            background-color: rgba(100, 116, 139, 0.1);
+            color: var(--offline);
+            border-color: rgba(100, 116, 139, 0.2);
+        }
+
+        .btn-delete {
+            background: transparent;
+            border: none;
+            color: var(--text-weak);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 4px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: all 0.2s;
+            pointer-events: none;
+            margin-left: 0.5rem;
+            height: 24px;
+            width: 24px;
+        }
+
+        .node-card:hover .btn-delete {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .btn-delete:hover {
+            color: var(--danger);
+            background: rgba(248, 113, 113, 0.1);
+        }
+
+        .btn-edit {
+            background: transparent;
+            border: none;
+            color: var(--text-weak);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 4px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: all 0.2s;
+            pointer-events: none;
+            margin-left: 0.5rem;
+            height: 24px;
+            width: 24px;
+        }
+
+        .node-card:hover .btn-edit {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .btn-edit:hover {
+            color: var(--primary);
+            background: rgba(96, 165, 250, 0.1);
+        }
+
+        /* Modal Styles */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .modal-backdrop.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 400px;
+            max-width: 90vw;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            transform: translateY(20px);
+            transition: transform 0.2s ease;
+        }
+
+        .modal-backdrop.active .modal {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .modal-footer {
+            padding: 1.25rem 1.5rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            background-color: rgba(0, 0, 0, 0.2);
+            border-bottom-left-radius: 12px;
+            border-bottom-right-radius: 12px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .form-group label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 0.5rem 0.75rem;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border 0.15s;
+        }
+
+        .form-group input:focus {
+            border-color: var(--primary);
+        }
+
+        .modal-info-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            word-break: break-all;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            outline: none;
+            transition: all 0.15s;
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-hover);
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background-color: #3B82F6;
+        }
+
+        .btn-danger {
+            background-color: var(--danger);
+            color: #000;
+        }
+
+        .btn-danger:hover {
+            background-color: #EF4444;
+        }
+
+        .provider-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            border: 1px solid rgba(96, 165, 250, 0.3);
+            background-color: rgba(96, 165, 250, 0.1);
+            color: var(--primary);
+            margin-top: 2px;
+            margin-bottom: 2px;
+        }
+
+        .provider-icon {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            margin-right: 6px;
+            vertical-align: middle;
+            object-fit: contain;
+        }
+
+        .provider-icon-large {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 8px;
+            vertical-align: middle;
+            object-fit: contain;
+        }
+
+        .note-text {
+            color: var(--text-weak);
+            font-size: 0.75rem;
+            margin-top: 2px;
+        }
+
+        .gpus-container {
+            padding: 1rem 1.25rem;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .gpu-item {
+            background-color: rgba(0, 0, 0, 0.15);
+            border-radius: 8px;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: all 0.1s ease;
+            position: relative;
+        }
+
+        .gpu-item:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+            border-color: var(--primary);
+        }
+
+        .gpu-item.selected {
+            border-color: var(--primary);
+            background-color: rgba(96, 165, 250, 0.1);
+        }
+
+        .gpu-item.warning {
+            border-color: rgba(251, 191, 36, 0.3);
+        }
+
+        .gpu-item.danger {
+            border-color: rgba(248, 113, 113, 0.3);
+        }
+
+        .gpu-index {
+            font-weight: 600;
+            font-size: 0.8rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-main);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .gpu-index span.name {
+            font-weight: 400;
+            font-size: 0.65rem;
+            color: var(--text-secondary);
+            max-width: 60px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .gpu-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.4rem;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            position: relative;
+            z-index: 2;
+        }
+
+        .gpu-metrics>div {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .gpu-val {
+            color: var(--text-main);
+            font-weight: 500;
+            font-family: "SF Mono", "Menlo", monospace;
+            font-size: 0.75rem;
+        }
+
+        .sparkline-svg {
+            position: absolute;
+            right: 0.5rem;
+            bottom: 0.5rem;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.5;
+        }
+
+        .node-footer {
+            padding: 0.5rem 1.25rem;
+            font-size: 0.7rem;
+            color: var(--text-weak);
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid var(--border);
+            background-color: rgba(0, 0, 0, 0.1);
+        }
+
+        .filter-group {
+            margin-bottom: 0.5rem;
+        }
+
+        .filter-group label {
+            display: block;
+            font-size: 0.75rem;
+            margin-bottom: 0.4rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        select,
+        input[type="text"] {
+            width: 100%;
+            padding: 0.4rem 0.5rem;
+            background-color: var(--bg-base);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            outline: none;
+            font-family: inherit;
+            transition: border 0.15s;
+        }
+
+        select:focus,
+        input[type="text"]:focus {
+            border-color: var(--primary);
+        }
+
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .detail-title {
+            margin: 0 0 0.25rem 0;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .detail-host {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: "SF Mono", monospace;
+        }
+
+        .back-link {
+            font-size: 0.75rem;
+            color: var(--primary);
+            cursor: pointer;
+            display: none;
+            margin-top: 0.5rem;
+            text-decoration: none;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+
+        .btn-close {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.15s;
+            line-height: 1;
+            padding: 0;
+        }
+
+        .btn-close:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .chart-container {
+            margin-bottom: 1rem;
+            background: var(--bg-card);
+            padding: 1rem;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .chart-title {
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-bottom: 0.25rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chart-stats-text {
+            font-size: 0.65rem;
+            color: var(--text-weak);
+            font-family: "SF Mono", monospace;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 180px;
+            width: 100%;
+        }
+
+        .empty-state {
+            grid-column: 1/-1;
+            text-align: center;
+            padding: 4rem;
+            color: var(--text-weak);
+            border-radius: 12px;
+            border: 1px dashed var(--border);
+            font-size: 0.85rem;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 34px;
+            height: 18px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .2s;
+            border-radius: 18px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 12px;
+            width: 12px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .2s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: var(--primary);
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(16px);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="header">
+        <div class="header-title"><span style="color:var(--primary)">GPU</span> Hot Hub</div>
+        <div class="header-status">
+            <span><span class="dot" id="cluster-dot"></span> <span id="cluster-text">Healthy</span></span>
+            <span id="last-refresh">--:--:--</span>
+            <span style="color:var(--text-weak)">Auto: 10s</span>
+        </div>
+    </header>
+
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="filter-group">
+                <label>Search</label>
+                <input type="text" id="search-input" placeholder="Node ID or Host..." onkeyup="renderNodes()">
+            </div>
+            <div class="filter-group">
+                <label>Status</label>
+                <select id="filter-status" onchange="renderNodes()">
+                    <option value="all">All</option>
+                    <option value="online">Online</option>
+                    <option value="offline">Offline / Stale</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Sort By</label>
+                <select id="sort-by" onchange="renderNodes()">
+                    <option value="name">Node Name</option>
+                    <option value="util">Utilization</option>
+                    <option value="mem">Memory</option>
+                    <option value="power">Power</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label style="margin-top:0.5rem; border-top:1px solid var(--border); padding-top:0.75rem">
+                    <a href="#" style="color:var(--primary);text-decoration:none;font-size:0.75rem;"
+                        onclick="clearFilters(event)">Clear filters</a></label>
+            </div>
+        </aside>
+
+        <main class="main-content" id="main-content">
+            <div class="summary-grid">
+                <div class="stat-box">
+                    <div class="stat-label">Nodes</div>
+                    <div class="stat-value" id="stat-total">0</div>
+                </div>
+                <div class="stat-box success">
+                    <div class="stat-label">Online</div>
+                    <div class="stat-value" id="stat-online">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Total GPUs</div>
+                    <div class="stat-value" id="stat-gpus">0</div>
+                </div>
+                <div class="stat-box primary">
+                    <div class="stat-label">Avg Util</div>
+                    <div class="stat-value" id="stat-util">0%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Avg Mem</div>
+                    <div class="stat-value" id="stat-mem">0%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">Power</div>
+                    <div class="stat-value" id="stat-power">0 W</div>
+                </div>
+            </div>
+
+            <div class="nodes-grid" id="nodes-container">
+                <div class="empty-state">Loading cluster data...</div>
+            </div>
+        </main>
+
+        <aside class="chart-panel" id="chart-panel">
+            <div class="detail-header">
+                <div style="flex: 1;">
+                    <h2 class="detail-title" id="chart-node-title">Node Overview</h2>
+                    <div class="detail-host" id="chart-node-host">-</div>
+                    <div id="gpu-occupancy-container"
+                        style="display:none; margin-top: 0.75rem; align-items: center; gap: 0.5rem;">
+                        <input type="text" id="gpu-occupant-input" placeholder="Who is using this GPU?"
+                            style="width: auto; flex: 1; padding: 0.3rem 0.5rem; font-size: 0.75rem;">
+                        <button class="btn btn-primary" onclick="saveGpuOccupancy()"
+                            style="padding: 0.3rem 0.6rem; font-size: 0.75rem;">Save</button>
+                    </div>
+                    <a class="back-link" id="chart-back-link" onclick="toggleSelectNode(selectedNodeId, null)">← Back to
+                        Overview</a>
+                </div>
+                <button class="btn-close" onclick="closeDetails()" title="Close details"
+                    style="margin-left: 1rem;">×</button>
+            </div>
+
+            <div class="toggle-container" id="compare-toggle-container">
+                <label class="switch">
+                    <input type="checkbox" id="compare-switch" onchange="toggleCompare(event)">
+                    <span class="slider"></span>
+                </label>
+                <span>Compare all GPUs</span>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">
+                    <span>GPU Utilization (%)</span>
+                    <span class="chart-stats-text" id="stat-util-text"></span>
+                </div>
+                <div class="chart-wrapper"><canvas id="chartUtil"></canvas></div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">
+                    <span>Memory Usage</span>
+                    <span class="chart-stats-text" id="stat-mem-text"></span>
+                </div>
+                <div class="chart-wrapper"><canvas id="chartMem"></canvas></div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">
+                    <span>Temperature (°C)</span>
+                    <span class="chart-stats-text" id="stat-temp-text"></span>
+                </div>
+                <div class="chart-wrapper"><canvas id="chartTemp"></canvas></div>
+            </div>
+
+            <div class="chart-container">
+                <div class="chart-title">
+                    <span>Power Draw (W)</span>
+                    <span class="chart-stats-text" id="stat-power-text"></span>
+                </div>
+                <div class="chart-wrapper"><canvas id="chartPower"></canvas></div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        let nodeAliases = JSON.parse(localStorage.getItem('gpu_hot_node_aliases') || '{}');
+
+        function getNodeDisplayInfo(id, info) {
+            const hostname = info && info.hostname ? info.hostname : '';
+            const alias = nodeAliases[id] || nodeAliases[hostname] || {};
+            return {
+                displayName: alias.displayName || id,
+                hostname: hostname || 'Unknown',
+                originalName: id,
+                provider: alias.provider || '',
+                providerIcon: alias.providerIcon || '',
+                note: alias.note || ''
+            };
+        }
+
+        let gpuOccupancy = JSON.parse(localStorage.getItem('gpu_hot_gpu_occupancy') || '{}');
+
+        let globalNodes = {};
+        let selectedNodeId = null;
+        let selectedGpuIndex = null;
+        let currentCharts = {};
+        let compareAll = false;
+
+        let currentEditingNodeId = null;
+        let currentDeletingNodeId = null;
+
+        const chartColors = ['#60A5FA', '#34D399', '#F43F5E', '#FBBF24', '#A78BFA', '#2DD4BF', '#FB923C', '#cbd5e1'];
+
+        const rootStyles = getComputedStyle(document.documentElement);
+        const CHART_COLORS = {
+            util: rootStyles.getPropertyValue('--chart-util').trim() || '#60A5FA',
+            mem: rootStyles.getPropertyValue('--chart-mem').trim() || '#A78BFA',
+            temp: rootStyles.getPropertyValue('--chart-temp').trim() || '#FBBF24',
+            power: rootStyles.getPropertyValue('--chart-power').trim() || '#34D399'
+        };
+
+        const baseChartOptions = {
+            responsive: true, maintainAspectRatio: false, animation: false, tension: 0.1, borderWidth: 1.5,
+            plugins: {
+                legend: { display: false, labels: { color: '#94A3B8', font: { size: 10 }, boxWidth: 8, usePointStyle: true } }
+            },
+            scales: {
+                x: { ticks: { color: '#64748B', maxTicksLimit: 5, font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.03)', drawBorder: false } },
+                y: { beginAtZero: true, ticks: { color: '#64748B', font: { size: 9 }, maxTicksLimit: 5 }, grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false }, border: { display: false } }
+            },
+            elements: { point: { radius: 0, hitRadius: 8, hoverRadius: 4 } },
+            interaction: { mode: 'index', intersect: false }
+        };
+
+        function closeDetails() {
+            selectedNodeId = null;
+            selectedGpuIndex = null;
+            document.getElementById('chart-panel').classList.remove('active');
+            renderNodes();
+        }
+
+        function clearFilters(e) {
+            e.preventDefault();
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-status').value = 'all';
+            document.getElementById('sort-by').value = 'name';
+            renderNodes();
+        }
+
+        function toggleCompare(e) {
+            compareAll = e.target.checked;
+            if (selectedNodeId) fetchHistory(selectedNodeId);
+        }
+
+        function generateSparklineSVG(data) {
+            if (!data || data.length < 2) return '';
+            const width = 50, height = 16, pad = 1;
+            const len = data.length;
+            const stepX = (width - pad * 2) / (len - 1);
+
+            let path = `M ${pad} ${height - pad - (data[0] / 100) * (height - pad * 2)}`;
+            for (let i = 1; i < len; i++) {
+                const x = pad + i * stepX;
+                const y = height - pad - (data[i] / 100) * (height - pad * 2);
+                path += ` L ${x} ${y}`;
+            }
+            return `<svg class="sparkline-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path d="${path}" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+        }
+
+        async function fetchNodes() {
+            try {
+                const res = await fetch('/api/nodes');
+                globalNodes = await res.json();
+
+                const now = new Date();
+                document.getElementById('last-refresh').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                updateSummary();
+                renderNodes();
+                if (selectedNodeId && globalNodes[selectedNodeId]) {
+                    fetchHistory(selectedNodeId);
+                }
+            } catch (e) {
+                console.error("Failed to fetch nodes:", e);
+            }
+        }
+
+        function updateSummary() {
+            const nodes = Object.values(globalNodes);
+            document.getElementById('stat-total').innerText = nodes.length;
+            let onlineCount = 0;
+            let totalUtil = 0, totalMem = 0, totalMemMax = 0, totalPower = 0, gpuCount = 0;
+
+            nodes.forEach(n => {
+                if (n.status === 'online') {
+                    onlineCount++;
+                    const gpus = n.data?.gpus || {};
+                    Object.values(gpus).forEach(g => {
+                        totalUtil += g.utilization || 0;
+                        totalMem += g.memory_used || 0;
+                        totalMemMax += g.memory_total || 1;
+                        totalPower += g.power_draw || 0;
+                        gpuCount++;
+                    });
+                }
+            });
+
+            document.getElementById('stat-online').innerText = onlineCount;
+            document.getElementById('stat-gpus').innerText = gpuCount;
+
+            document.getElementById('stat-util').innerText = `${gpuCount ? (totalUtil / gpuCount).toFixed(1) : 0}%`;
+            document.getElementById('stat-mem').innerText = `${gpuCount ? ((totalMem / totalMemMax) * 100).toFixed(1) : 0}%`;
+            document.getElementById('stat-power').innerText = totalPower > 1000 ? (totalPower / 1000).toFixed(2) + ' kW' : totalPower.toFixed(0) + ' W';
+
+            const dot = document.getElementById('cluster-dot');
+            const txt = document.getElementById('cluster-text');
+            if (nodes.length && onlineCount === 0) {
+                dot.className = "dot offline"; txt.innerText = "Offline";
+            } else {
+                dot.className = "dot"; txt.innerText = "Healthy";
+            }
+        }
+
+        function renderNodes() {
+            const container = document.getElementById('nodes-container');
+            const searchParams = document.getElementById('search-input').value.toLowerCase();
+            const statusFilter = document.getElementById('filter-status').value;
+            const sortFilter = document.getElementById('sort-by').value;
+
+            let filtered = Object.entries(globalNodes).map(([id, info]) => {
+                const display = getNodeDisplayInfo(id, info);
+                let avgU = 0, avgM = 0, totP = 0, gc = 0;
+                const gpus = info.data?.gpus || {};
+                for (let k in gpus) {
+                    avgU += gpus[k].utilization || 0;
+                    avgM += ((gpus[k].memory_used || 0) / (gpus[k].memory_total || 1)) * 100;
+                    totP += gpus[k].power_draw || 0;
+                    gc++;
+                }
+                return { id, info, display, avgU: gc ? avgU / gc : 0, avgM: gc ? avgM / gc : 0, totP, gc };
+            });
+
+            filtered = filtered.filter(item => {
+                if (statusFilter !== 'all' && item.info.status !== statusFilter) return false;
+                if (searchParams) {
+                    const match = item.id.toLowerCase().includes(searchParams) ||
+                        item.display.hostname.toLowerCase().includes(searchParams) ||
+                        item.display.displayName.toLowerCase().includes(searchParams) ||
+                        item.display.provider.toLowerCase().includes(searchParams) ||
+                        item.display.note.toLowerCase().includes(searchParams);
+                    if (!match) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                if (a.info.status !== b.info.status) return a.info.status === 'online' ? -1 : 1;
+                if (sortFilter === 'util') return b.avgU - a.avgU;
+                if (sortFilter === 'mem') return b.avgM - a.avgM;
+                if (sortFilter === 'power') return b.totP - a.totP;
+                return a.display.displayName.localeCompare(b.display.displayName);
+            });
+
+            container.innerHTML = '';
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="empty-state">No nodes match filter criteria</div>';
+                return;
+            }
+
+            filtered.forEach(({ id, info, display, avgU, gc }) => {
+                const isOffline = info.status !== 'online';
+                const card = document.createElement('div');
+                const isCardSelected = selectedNodeId === id;
+                card.className = `node-card ${isCardSelected ? 'selected' : ''}`;
+                card.onclick = () => toggleSelectNode(id, null);
+
+                let gpusHtml = '';
+                const gpus = info.data?.gpus || {};
+
+                Object.entries(gpus).forEach(([idx, g]) => {
+                    const u = g.utilization || 0;
+                    const mu = g.memory_used || 0;
+                    const mt = g.memory_total || 1;
+                    const mp = (mu / mt) * 100;
+                    const t = g.temperature || 0;
+
+                    let statusCls = '';
+                    if (!isOffline) {
+                        if (t > 80 || u > 95 || mp > 95) statusCls = 'danger';
+                        else if (t > 70 || u > 80 || mp > 85) statusCls = 'warning';
+                    }
+
+                    const isGpuSelected = isCardSelected && selectedGpuIndex === idx;
+                    const sparkline = g.history_util ? generateSparklineSVG(g.history_util) : '';
+
+                    gpusHtml += `
+                <div class="gpu-item ${statusCls} ${isGpuSelected ? 'selected' : ''}" onclick="event.stopPropagation(); toggleSelectNode('${id}', '${idx}')">
+                    <div class="gpu-index" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>GPU ${idx} <span class="name">${g.name?.replace('NVIDIA ', '') || ''}</span></span>
+                        ${gpuOccupancy[id] && gpuOccupancy[id][idx] ? `<span style="font-size:0.6rem; background:rgba(0,184,255,0.2); color:var(--primary); padding:2px 4px; border-radius:3px;">${gpuOccupancy[id][idx]}</span>` : ''}
+                    </div>
+                    <div class="gpu-metrics">
+                        <div><span style="font-size:0.6rem">UTIL</span><span class="gpu-val">${u.toFixed(0)}%</span></div>
+                        <div><span style="font-size:0.6rem">MEM</span><span class="gpu-val">${(mu / 1024).toFixed(0)}G</span></div>
+                        <div><span style="font-size:0.6rem">TEMP</span><span class="gpu-val">${t}°C</span></div>
+                        <div><span style="font-size:0.6rem">PWR</span><span class="gpu-val">${(g.power_draw || 0).toFixed(0)}W</span></div>
+                    </div>
+                    ${sparkline}
+                </div>
+            `;
+                });
+
+                if (!gpusHtml) gpusHtml = '<div style="grid-column:1/-1; color:var(--text-weak); font-size:0.75rem; text-align:center; padding:1rem">No GPU Data</div>';
+
+                let titleHtml = display.displayName;
+                if (display.providerIcon) {
+                    titleHtml = `<img src="${display.providerIcon}" class="provider-icon" onerror="this.style.display='none'" />` + titleHtml;
+                }
+
+                let providerHtml = display.provider ? `<div class="provider-badge">${display.provider}</div>` : '';
+                let noteHtml = display.note ? `<div class="note-text">Note: ${display.note}</div>` : '';
+
+                card.innerHTML = `
+            <div class="node-header">
+                <div class="node-title-row">
+                    <div style="flex:1">
+                        <h2 class="node-title">${titleHtml}</h2>
+                        <div class="node-host">Host: ${display.hostname}</div>
+                        <div class="node-host">Original: ${display.originalName}</div>
+                        ${providerHtml}
+                        ${noteHtml}
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        <span class="status-badge ${info.status}">${info.status}</span>
+                        <button class="btn-edit" title="Edit Node Alias" onclick="openEditNodeModal(event, '${id}')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                        </button>
+                        <button class="btn-delete" title="Delete Node" onclick="openDeleteModal(event, '${id}')">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="gpus-container">${gpusHtml}</div>
+            <div class="node-footer">
+                <span>${gc} GPUs • Avg Util: ${avgU.toFixed(1)}%</span>
+                <span>Seen: ${new Date(info.last_seen * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            </div>
+        `;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleSelectNode(id, gpuIdx = null) {
+            if (selectedNodeId === id && selectedGpuIndex === gpuIdx && gpuIdx === null) {
+                closeDetails();
+            } else {
+                selectedNodeId = id;
+                selectedGpuIndex = gpuIdx;
+
+                document.getElementById('chart-panel').classList.add('active');
+                const node = globalNodes[id];
+
+                if (node) {
+                    const display = getNodeDisplayInfo(id, node);
+
+                    let titleHtml = display.displayName;
+                    if (display.providerIcon) {
+                        titleHtml = `<img src="${display.providerIcon}" class="provider-icon-large" onerror="this.style.display='none'" />` + titleHtml;
+                    }
+
+                    if (gpuIdx !== null) {
+                        document.getElementById('chart-node-title').innerHTML = `${titleHtml} / <span style="color:var(--primary)">GPU ${gpuIdx}</span>`;
+                        document.getElementById('chart-back-link').style.display = 'inline-block';
+                        document.getElementById('compare-toggle-container').style.display = 'none';
+
+                        document.getElementById('gpu-occupancy-container').style.display = 'flex';
+                        const occ = gpuOccupancy[id] && gpuOccupancy[id][gpuIdx] ? gpuOccupancy[id][gpuIdx] : '';
+                        document.getElementById('gpu-occupant-input').value = occ;
+                    } else {
+                        document.getElementById('chart-node-title').innerHTML = `${titleHtml} Overview`;
+                        document.getElementById('chart-back-link').style.display = 'none';
+                        document.getElementById('compare-toggle-container').style.display = 'flex';
+                        document.getElementById('gpu-occupancy-container').style.display = 'none';
+                    }
+
+                    let hostHtml = `Host: ${display.hostname} <span style="opacity:0.6;margin-left:8px;">Original: ${display.originalName}</span>`;
+                    if (display.provider) hostHtml += ` <span style="opacity:0.8;margin-left:8px;color:var(--primary)">Provider: ${display.provider}</span>`;
+                    if (display.note) hostHtml += `<div style="opacity:0.6;margin-top:4px;font-style:italic">Note: ${display.note}</div>`;
+
+                    document.getElementById('chart-node-host').innerHTML = hostHtml;
+                    requestAnimationFrame(() => requestAnimationFrame(() => fetchHistory(id)));
+                }
+                renderNodes();
+            }
+        }
+
+        function saveGpuOccupancy() {
+            if (!selectedNodeId || selectedGpuIndex === null) return;
+            const occupant = document.getElementById('gpu-occupant-input').value.trim();
+            if (!gpuOccupancy[selectedNodeId]) {
+                gpuOccupancy[selectedNodeId] = {};
+            }
+            gpuOccupancy[selectedNodeId][selectedGpuIndex] = occupant;
+            localStorage.setItem('gpu_hot_gpu_occupancy', JSON.stringify(gpuOccupancy));
+            renderNodes();
+        }
+
+        function openEditNodeModal(event, id) {
+            event.stopPropagation();
+            currentEditingNodeId = id;
+            const info = globalNodes[id];
+            if (!info) return;
+            const display = getNodeDisplayInfo(id, info);
+
+            document.getElementById('edit-node-id').innerText = id;
+            document.getElementById('edit-displayName').value = display.displayName;
+            document.getElementById('edit-provider').value = display.provider;
+            document.getElementById('edit-providerIcon').value = display.providerIcon;
+            document.getElementById('edit-note').value = display.note;
+
+            document.getElementById('edit-modal-backdrop').classList.add('active');
+        }
+
+        function closeEditNodeModal() {
+            currentEditingNodeId = null;
+            document.getElementById('edit-modal-backdrop').classList.remove('active');
+        }
+
+        function saveNodeAlias() {
+            if (!currentEditingNodeId) return;
+            const id = currentEditingNodeId;
+
+            const newDisplayName = document.getElementById('edit-displayName').value;
+            const newProvider = document.getElementById('edit-provider').value;
+            const newProviderIcon = document.getElementById('edit-providerIcon').value;
+            const newNote = document.getElementById('edit-note').value;
+
+            nodeAliases[id] = {
+                displayName: newDisplayName.trim() || id,
+                provider: newProvider.trim(),
+                providerIcon: newProviderIcon.trim(),
+                note: newNote.trim()
+            };
+            localStorage.setItem('gpu_hot_node_aliases', JSON.stringify(nodeAliases));
+
+            closeEditNodeModal();
+
+            // Sync titles if details panel open
+            if (selectedNodeId === id && globalNodes[id]) {
+                const info = globalNodes[id];
+                const updatedDisplay = getNodeDisplayInfo(id, info);
+
+                let titleHtml = updatedDisplay.displayName;
+                if (updatedDisplay.providerIcon) {
+                    titleHtml = `<img src="${updatedDisplay.providerIcon}" class="provider-icon-large" onerror="this.style.display='none'" />` + titleHtml;
+                }
+
+                if (selectedGpuIndex !== null) {
+                    document.getElementById('chart-node-title').innerHTML = `${titleHtml} / <span style="color:var(--primary)">GPU ${selectedGpuIndex}</span>`;
+                } else {
+                    document.getElementById('chart-node-title').innerHTML = `${titleHtml} Overview`;
+                }
+
+                let hostHtml = `Host: ${updatedDisplay.hostname} <span style="opacity:0.6;margin-left:8px;">Original: ${updatedDisplay.originalName}</span>`;
+                if (updatedDisplay.provider) hostHtml += ` <span style="opacity:0.8;margin-left:8px;color:var(--primary)">Provider: ${updatedDisplay.provider}</span>`;
+                if (updatedDisplay.note) hostHtml += `<div style="opacity:0.6;margin-top:4px;font-style:italic">Note: ${updatedDisplay.note}</div>`;
+
+                document.getElementById('chart-node-host').innerHTML = hostHtml;
+            }
+
+            renderNodes();
+        }
+
+        function openDeleteModal(event, id) {
+            event.stopPropagation();
+            currentDeletingNodeId = id;
+            const info = globalNodes[id];
+            if (!info) return;
+            const display = getNodeDisplayInfo(id, info);
+
+            document.getElementById('delete-node-display').innerText = display.displayName;
+            document.getElementById('delete-node-info').innerText = `ID: ${id} | Host: ${info.hostname}`;
+            document.getElementById('delete-token').value = '';
+
+            document.getElementById('delete-modal-backdrop').classList.add('active');
+        }
+
+        function closeDeleteModal() {
+            currentDeletingNodeId = null;
+            document.getElementById('delete-modal-backdrop').classList.remove('active');
+        }
+
+        async function confirmDeleteNode() {
+            if (!currentDeletingNodeId) return;
+            const nodeId = currentDeletingNodeId;
+            const token = document.getElementById('delete-token').value.trim();
+            if (!token) {
+                alert("Please enter Authorization Token");
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/nodes/${nodeId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    if (selectedNodeId === nodeId) closeDetails();
+                    closeDeleteModal();
+                    fetchNodes();
+                } else {
+                    alert("Failed: " + ((await res.json()).detail || "Unknown error"));
+                }
+            } catch (e) { alert("Error: " + e.message); }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('edit-modal-backdrop').addEventListener('click', function (e) {
+                if (e.target === this) closeEditNodeModal();
+            });
+
+            document.getElementById('delete-modal-backdrop').addEventListener('click', function (e) {
+                if (e.target === this) closeDeleteModal();
+            });
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === "Escape") {
+                if (document.getElementById('edit-modal-backdrop').classList.contains('active')) {
+                    closeEditNodeModal();
+                } else if (document.getElementById('delete-modal-backdrop').classList.contains('active')) {
+                    closeDeleteModal();
+                } else {
+                    closeDetails();
+                }
+            }
+        });
+
+        async function fetchHistory(id) {
+            try {
+                const res = await fetch(`/api/history/${id}`);
+                if (res.status === 404) return;
+                const history = await res.json();
+                updateCharts(history);
+            } catch (e) { console.error(e); }
+        }
+
+        function calcStatsText(data, suffix) {
+            if (!data || !data.length) return '';
+            let min = data[0], max = data[0], sum = 0;
+            data.forEach(v => {
+                if (v < min) min = v;
+                if (v > max) max = v;
+                sum += v;
+            });
+            const avg = sum / data.length;
+            const cur = data[data.length - 1];
+            return `Cur: ${cur.toFixed(1)} | Min: ${min.toFixed(1)} | Max: ${max.toFixed(1)} | Avg: ${avg.toFixed(1)}${suffix}`;
+        }
+
+        function updateCharts(history) {
+            const gpuKeys = Object.keys(history).sort();
+            if (!gpuKeys.length) return;
+
+            let maxLen = 0;
+            let longestKey = gpuKeys[0];
+            gpuKeys.forEach(k => {
+                if (history[k].length > maxLen) { maxLen = history[k].length; longestKey = k; }
+            });
+
+            const timeLabels = history[longestKey].map(x => {
+                const d = new Date(x.timestamp);
+                const yyyy = d.getFullYear();
+                const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+                const dd = d.getDate().toString().padStart(2, '0');
+                const hh = d.getHours().toString().padStart(2, '0');
+                const min = d.getMinutes().toString().padStart(2, '0');
+                const ss = d.getSeconds().toString().padStart(2, '0');
+                return `${yyyy}-${mm}-${dd} ${hh}:${min}:${ss}`;
+            });
+
+            const dsUtil = [], dsMem = [], dsTemp = [], dsPower = [];
+
+            document.getElementById('stat-util-text').innerText = '';
+            document.getElementById('stat-mem-text').innerText = '';
+            document.getElementById('stat-temp-text').innerText = '';
+            document.getElementById('stat-power-text').innerText = '';
+
+            if (selectedGpuIndex !== null && history[selectedGpuIndex]) {
+                // Single GPU Detail
+                const key = selectedGpuIndex;
+                const data = history[key];
+
+                const arrU = data.map(x => x.utilization);
+                const arrM = data.map(x => x.memory_used / 1024);
+                const arrT = data.map(x => x.temperature);
+                const arrP = data.map(x => x.power_draw);
+
+                document.getElementById('stat-util-text').innerText = calcStatsText(arrU, '%');
+                document.getElementById('stat-mem-text').innerText = calcStatsText(arrM, 'G');
+                document.getElementById('stat-temp-text').innerText = calcStatsText(arrT, '°C');
+                document.getElementById('stat-power-text').innerText = calcStatsText(arrP, 'W');
+
+                dsUtil.push({ label: `Utilization`, data: arrU, borderColor: CHART_COLORS.util, backgroundColor: 'rgba(96, 165, 250, 0.1)', fill: true });
+                dsMem.push({ label: `Memory`, data: arrM, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true });
+                dsTemp.push({ label: `Temperature`, data: arrT, borderColor: CHART_COLORS.temp, backgroundColor: 'rgba(251, 191, 36, 0.1)', fill: true });
+                dsPower.push({ label: `Power`, data: arrP, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true });
+
+                createOrUpdateChart('chartUtil', 'util', timeLabels, dsUtil, false);
+                createOrUpdateChart('chartMem', 'mem', timeLabels, dsMem, false, { tight: true });
+                createOrUpdateChart('chartTemp', 'temp', timeLabels, dsTemp, false, { tight: true });
+                createOrUpdateChart('chartPower', 'power', timeLabels, dsPower, false, { tight: true });
+
+            } else if (compareAll) {
+                // Compare All Mode
+                gpuKeys.forEach((key, i) => {
+                    const color = chartColors[i % chartColors.length];
+                    const data = history[key];
+                    dsUtil.push({ label: `GPU ${key}`, data: data.map(x => x.utilization), borderColor: color });
+                    dsMem.push({ label: `GPU ${key}`, data: data.map(x => x.memory_used / 1024), borderColor: color });
+                    dsTemp.push({ label: `GPU ${key}`, data: data.map(x => x.temperature), borderColor: color });
+                    dsPower.push({ label: `GPU ${key}`, data: data.map(x => x.power_draw), borderColor: color });
+                });
+                createOrUpdateChart('chartUtil', 'util', timeLabels, dsUtil, true);
+                createOrUpdateChart('chartMem', 'mem', timeLabels, dsMem, true);
+                createOrUpdateChart('chartTemp', 'temp', timeLabels, dsTemp, true);
+                createOrUpdateChart('chartPower', 'power', timeLabels, dsPower, true);
+
+            } else {
+                // Overview Mode
+                const arrU_avg = [], arrU_max = [];
+                const arrM_pct = [];
+                const arrT_avg = [], arrT_max = [];
+                const arrP_tot = [];
+
+                for (let i = 0; i < maxLen; i++) {
+                    let uSum = 0, uMax = 0, mUsed = 0, mTotal = 0, tSum = 0, tMax = 0, pSum = 0, count = 0;
+                    gpuKeys.forEach(k => {
+                        const pt = history[k][i];
+                        if (pt) {
+                            uSum += pt.utilization;
+                            if (pt.utilization > uMax) uMax = pt.utilization;
+                            mUsed += pt.memory_used;
+                            mTotal += pt.memory_total || 1;
+                            tSum += pt.temperature;
+                            if (pt.temperature > tMax) tMax = pt.temperature;
+                            pSum += pt.power_draw;
+                            count++;
+                        }
+                    });
+                    if (count > 0) {
+                        arrU_avg.push(uSum / count); arrU_max.push(uMax);
+                        arrM_pct.push((mUsed / mTotal) * 100);
+                        arrT_avg.push(tSum / count); arrT_max.push(tMax);
+                        arrP_tot.push(pSum);
+                    }
+                }
+
+                document.getElementById('stat-util-text').innerText = calcStatsText(arrU_avg, '% (Cluster Avg)');
+                document.getElementById('stat-mem-text').innerText = calcStatsText(arrM_pct, '% (Cluster Memory)');
+                document.getElementById('stat-power-text').innerText = calcStatsText(arrP_tot, 'W (Total)');
+
+                dsUtil.push({ label: `Avg Util`, data: arrU_avg, borderColor: CHART_COLORS.util, borderDash: [4, 4], borderWidth: 1.5 });
+                dsUtil.push({ label: `Max Util`, data: arrU_max, borderColor: '#3B82F6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, borderWidth: 1.5 });
+
+                dsMem.push({ label: `Avg Memory %`, data: arrM_pct, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true, borderWidth: 1.5 });
+
+                dsTemp.push({ label: `Avg Temp`, data: arrT_avg, borderColor: CHART_COLORS.temp, borderDash: [4, 4], borderWidth: 1.5 });
+                dsTemp.push({ label: `Max Temp`, data: arrT_max, borderColor: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, borderWidth: 1.5 });
+
+                dsPower.push({ label: `Total Power`, data: arrP_tot, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, borderWidth: 1.5 });
+
+                createOrUpdateChart('chartUtil', 'util', timeLabels, dsUtil, true);
+                createOrUpdateChart('chartMem', 'mem', timeLabels, dsMem, true);
+                createOrUpdateChart('chartTemp', 'temp', timeLabels, dsTemp, true);
+                createOrUpdateChart('chartPower', 'power', timeLabels, dsPower, true);
+            }
+        }
+
+        function createOrUpdateChart(canvasId, typeKey, labels, datasets, showLegend, extraOpts = {}) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+                requestAnimationFrame(() => createOrUpdateChart(canvasId, typeKey, labels, datasets, showLegend, extraOpts));
+                return;
+            }
+            const ctx = canvas.getContext('2d');
+
+            let opts = JSON.parse(JSON.stringify(baseChartOptions));
+            opts.plugins.legend.display = showLegend;
+            if (!opts.scales.x.ticks) opts.scales.x.ticks = {};
+            opts.scales.x.ticks.callback = function (value, index, values) {
+                const label = labels[index] || '';
+                return label.length >= 16 ? label.substring(11, 16) : label;
+            };
+
+            if (extraOpts.tight) {
+                opts.scales.y.beginAtZero = false;
+                opts.scales.y.grace = '10%';
+            }
+
+            if (currentCharts[typeKey]) {
+                currentCharts[typeKey].data.labels = labels;
+                currentCharts[typeKey].options.scales.x.ticks.callback = opts.scales.x.ticks.callback;
+                currentCharts[typeKey].options.scales.y.beginAtZero = opts.scales.y.beginAtZero;
+                currentCharts[typeKey].options.scales.y.grace = opts.scales.y.grace;
+                currentCharts[typeKey].data.datasets = datasets;
+                currentCharts[typeKey].options.plugins.legend.display = showLegend;
+                currentCharts[typeKey].update('none');
+            } else {
+                currentCharts[typeKey] = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels, datasets },
+                    options: opts
+                });
+            }
+        }
+
+        fetchNodes();
+        setInterval(fetchNodes, 10000); // 10s auto refresh
+    </script>
+
+    <!-- Edit Node Modal -->
+    <div class="modal-backdrop" id="edit-modal-backdrop">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">Edit Node Display Info</h3>
+                <button class="btn-close" onclick="closeEditNodeModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-info-text">Editing Node ID: <span id="edit-node-id"
+                        style="font-family: monospace; color: var(--primary);"></span></div>
+
+                <div class="form-group">
+                    <label for="edit-displayName">Display Name</label>
+                    <input type="text" id="edit-displayName" placeholder="e.g. A100-AIR-1">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-provider">Provider</label>
+                    <input type="text" id="edit-provider" placeholder="e.g. AIR">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-providerIcon">Provider Icon URL</label>
+                    <input type="text" id="edit-providerIcon"
+                        placeholder="e.g. /static/providers/air.png or http://...">
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-note">Note</label>
+                    <input type="text" id="edit-note" placeholder="e.g. A100 8卡机器">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeEditNodeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveNodeAlias()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Node Modal -->
+    <div class="modal-backdrop" id="delete-modal-backdrop">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title" style="color: var(--danger);">Delete Node</h3>
+                <button class="btn-close" onclick="closeDeleteModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div style="margin-bottom: 0.5rem;">Are you sure you want to remove this node from the dashboard?</div>
+                <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main);" id="delete-node-display">
+                </div>
+                <div class="modal-info-text" id="delete-node-info"></div>
+
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label for="delete-token">Authorization Token (Required)</label>
+                    <input type="password" id="delete-token" placeholder="Enter delete token">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDeleteNode()">Delete Node</button>
+            </div>
+        </div>
+    </div>
+
+</body>
+
+</html>

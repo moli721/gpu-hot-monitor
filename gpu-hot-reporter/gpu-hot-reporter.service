@@ -1,0 +1,16 @@
+[Unit]
+Description=gpu-hot reporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/gpu-hot-reporter
+Environment=GPU_HOT_CONFIG=/opt/gpu-hot-reporter/reporter.ini
+ExecStart=/usr/bin/python3 /opt/gpu-hot-reporter/reporter.py --config /opt/gpu-hot-reporter/reporter.ini
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

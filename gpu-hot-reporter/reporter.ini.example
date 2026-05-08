@@ -1,0 +1,18 @@
+[reporter]
+node_id = gpu-node-01
+interval_seconds = 10
+timeout_seconds = 5
+
+[local_gpu_hot]
+scheme = http
+host = 127.0.0.1
+port = 1314
+path = /api/gpu-data
+
+[center]
+scheme = http
+host = your-center-host
+port = 8080
+path = /api/ingest
+token = change-me
+

@@ -5,13 +5,19 @@ After=network.target
 [Service]
 User=ubuntu
 Group=ubuntu
-WorkingDirectory=/opt/gpu-hot-hub
+WorkingDirectory=/home/ubuntu/gpu-hot-hub
 Environment="PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin"
-Environment="GPU_HOT_TOKEN=change-me"
+EnvironmentFile=/etc/gpu-hot-hub.env
 
 # Adjust the path to uvicorn if installed in a virtual environment
-# e.g., ExecStart=/opt/gpu-hot-hub/venv/bin/uvicorn center:app --host 0.0.0.0 --port 8080
-ExecStart=/usr/bin/env uvicorn center:app --host 0.0.0.0 --port 8080
+# e.g., ExecStart=/home/ubuntu/gpu-hot-hub/venv/bin/uvicorn center:app --host 127.0.0.1 --port 8080
+ExecStart=/usr/bin/env uvicorn center:app --host 127.0.0.1 --port 8080
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/gpu-hot-hub
 
 Restart=always
 RestartSec=5

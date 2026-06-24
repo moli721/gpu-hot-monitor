@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="UTF-8">
@@ -91,6 +91,22 @@
             color: var(--text-secondary);
             align-items: center;
             font-weight: 500;
+        }
+
+        .lang-toggle {
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            padding: 0.25rem 0.45rem;
+            font-size: 0.72rem;
+            cursor: pointer;
+        }
+
+        .lang-toggle:hover {
+            color: var(--text-main);
+            border-color: var(--border-hover);
+            background: rgba(255, 255, 255, 0.08);
         }
 
         .dot {
@@ -348,7 +364,7 @@
             background: rgba(96, 165, 250, 0.1);
         }
 
-        /* Modal Styles */
+        /* 通用弹窗样式 */
         .modal-backdrop {
             position: fixed;
             top: 0;
@@ -370,6 +386,10 @@
             opacity: 1;
         }
 
+        #admin-token-modal-backdrop {
+            z-index: 1200;
+        }
+
         .modal {
             background-color: var(--bg-panel);
             border: 1px solid var(--border);
@@ -385,6 +405,47 @@
 
         .modal-backdrop.active .modal {
             transform: translateY(0);
+        }
+
+        .token-modal {
+            max-width: 420px;
+        }
+
+        .token-hero {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+            padding: 0.9rem;
+            border: 1px solid rgba(96, 165, 250, 0.22);
+            border-radius: 10px;
+            background: rgba(96, 165, 250, 0.08);
+        }
+
+        .token-icon {
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: rgba(96, 165, 250, 0.18);
+            color: var(--primary);
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .token-copy {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .token-error {
+            min-height: 1rem;
+            margin-top: 0.45rem;
+            font-size: 0.72rem;
+            color: var(--danger);
         }
 
         .modal-header {
@@ -537,6 +598,7 @@
             display: grid;
             grid-template-columns: repeat(2, 1fr);
             gap: 0.75rem;
+            align-items: start;
         }
 
         .gpu-item {
@@ -547,6 +609,16 @@
             cursor: pointer;
             transition: all 0.1s ease;
             position: relative;
+            display: flex;
+            flex-direction: column;
+            min-height: 128px;
+        }
+
+        .gpu-core {
+            height: 104px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
         }
 
         .gpu-item:hover {
@@ -565,6 +637,11 @@
 
         .gpu-item.danger {
             border-color: rgba(248, 113, 113, 0.3);
+        }
+
+        .gpu-item.reserved {
+            border-color: rgba(96, 165, 250, 0.45);
+            background: rgba(96, 165, 250, 0.08);
         }
 
         .gpu-index {
@@ -602,6 +679,10 @@
             flex-direction: column;
         }
 
+        .gpu-metric-power {
+            position: relative;
+        }
+
         .gpu-val {
             color: var(--text-main);
             font-weight: 500;
@@ -610,12 +691,24 @@
         }
 
         .sparkline-svg {
-            position: absolute;
-            right: 0.5rem;
-            bottom: 0.5rem;
-            z-index: 1;
             pointer-events: none;
             opacity: 0.5;
+            display: block;
+            align-self: flex-end;
+            width: 58px;
+            height: 16px;
+            margin-top: 0.12rem;
+            flex-shrink: 0;
+        }
+
+        .gpu-reservation-row {
+            margin-top: 0.55rem;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .gpu-reservation-row:empty {
+            display: none;
         }
 
         .node-footer {
@@ -641,7 +734,10 @@
         }
 
         select,
-        input[type="text"] {
+        input[type="text"],
+        input[type="date"],
+        input[type="time"],
+        textarea {
             width: 100%;
             padding: 0.4rem 0.5rem;
             background-color: var(--bg-base);
@@ -655,8 +751,16 @@
         }
 
         select:focus,
-        input[type="text"]:focus {
+        input[type="text"]:focus,
+        input[type="date"]:focus,
+        input[type="time"]:focus,
+        textarea:focus {
             border-color: var(--primary);
+        }
+
+        textarea {
+            min-height: 62px;
+            resize: vertical;
         }
 
         .detail-header {
@@ -743,6 +847,136 @@
             font-family: "SF Mono", monospace;
         }
 
+        .reservation-panel {
+            margin-bottom: 1rem;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+
+        .reservation-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .reservation-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.65rem;
+        }
+
+        .reservation-grid .wide {
+            grid-column: 1 / -1;
+        }
+
+        .reservation-field label {
+            display: block;
+            margin-bottom: 0.3rem;
+            font-size: 0.68rem;
+            color: var(--text-weak);
+        }
+
+        .reservation-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .reservation-message {
+            min-height: 1rem;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+        }
+
+        .reservation-message.error {
+            color: var(--danger);
+        }
+
+        .reservation-list {
+            margin-top: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .reservation-item {
+            border: 1px solid var(--border);
+            background: rgba(11, 15, 20, 0.55);
+            border-radius: 8px;
+            padding: 0.55rem 0.65rem;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.4rem;
+            align-items: start;
+        }
+
+        .reservation-item.current {
+            border-color: rgba(96, 165, 250, 0.55);
+        }
+
+        .reservation-item.past {
+            opacity: 0.65;
+        }
+
+        .reservation-user {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .reservation-time {
+            margin-top: 0.2rem;
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+        }
+
+        .reservation-purpose {
+            margin-top: 0.25rem;
+            font-size: 0.68rem;
+            color: var(--text-weak);
+            line-height: 1.35;
+        }
+
+        .reservation-delete {
+            border: 1px solid rgba(248, 113, 113, 0.25);
+            background: rgba(248, 113, 113, 0.08);
+            color: var(--danger);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.68rem;
+            padding: 0.25rem 0.45rem;
+        }
+
+        .reservation-delete:hover {
+            background: rgba(248, 113, 113, 0.16);
+        }
+
+        .reservation-badge {
+            display: inline-flex;
+            align-items: center;
+            max-width: 100%;
+            padding: 0.18rem 0.35rem;
+            border-radius: 4px;
+            background: rgba(96, 165, 250, 0.16);
+            color: var(--primary);
+            font-size: 0.62rem;
+            line-height: 1.2;
+            white-space: normal;
+        }
+
+        .reservation-badge.next {
+            background: rgba(52, 211, 153, 0.14);
+            color: var(--success);
+        }
+
         .chart-wrapper {
             position: relative;
             height: 180px;
@@ -820,91 +1054,128 @@
     <header class="header">
         <div class="header-title"><span style="color:var(--primary)">GPU</span> Hot Hub</div>
         <div class="header-status">
-            <span><span class="dot" id="cluster-dot"></span> <span id="cluster-text">Healthy</span></span>
+            <span><span class="dot" id="cluster-dot"></span> <span id="cluster-text">健康</span></span>
             <span id="last-refresh">--:--:--</span>
-            <span style="color:var(--text-weak)">Auto: 10s</span>
+            <span style="color:var(--text-weak)" data-i18n="header.autoRefresh">自动刷新：10秒</span>
+            <button type="button" class="lang-toggle" id="lang-toggle" onclick="toggleLanguage()">EN</button>
         </div>
     </header>
 
     <div class="layout-container">
         <aside class="sidebar">
             <div class="filter-group">
-                <label>Search</label>
-                <input type="text" id="search-input" placeholder="Node ID or Host..." onkeyup="renderNodes()">
+                <label data-i18n="filters.search">搜索</label>
+                <input type="text" id="search-input" data-i18n-placeholder="filters.searchPlaceholder" placeholder="节点 ID 或主机名..." oninput="renderNodes()">
             </div>
             <div class="filter-group">
-                <label>Status</label>
+                <label data-i18n="filters.providerKeyword">供应商关键词</label>
+                <input type="text" id="provider-filter-input" data-i18n-placeholder="filters.providerPlaceholder" placeholder="例如 AIR / 火山 / 金磊..." oninput="renderNodes()">
+            </div>
+            <div class="filter-group">
+                <label data-i18n="filters.status">状态</label>
                 <select id="filter-status" onchange="renderNodes()">
-                    <option value="all">All</option>
-                    <option value="online">Online</option>
-                    <option value="offline">Offline / Stale</option>
+                    <option value="all" data-i18n="filters.all">全部</option>
+                    <option value="online" data-i18n="status.online">在线</option>
+                    <option value="offline" data-i18n="status.offlineStale">离线 / 过期</option>
                 </select>
             </div>
             <div class="filter-group">
-                <label>Sort By</label>
+                <label data-i18n="filters.sortBy">排序</label>
                 <select id="sort-by" onchange="renderNodes()">
-                    <option value="name">Node Name</option>
-                    <option value="util">Utilization</option>
-                    <option value="mem">Memory</option>
-                    <option value="power">Power</option>
+                    <option value="name" data-i18n="filters.nodeName">节点名称</option>
+                    <option value="util" data-i18n="metrics.utilization">利用率</option>
+                    <option value="mem" data-i18n="metrics.memory">显存</option>
+                    <option value="power" data-i18n="metrics.power">功耗</option>
                 </select>
             </div>
             <div class="filter-group">
                 <label style="margin-top:0.5rem; border-top:1px solid var(--border); padding-top:0.75rem">
                     <a href="#" style="color:var(--primary);text-decoration:none;font-size:0.75rem;"
-                        onclick="clearFilters(event)">Clear filters</a></label>
+                        onclick="clearFilters(event)" data-i18n="filters.clear">清空筛选</a></label>
             </div>
         </aside>
 
         <main class="main-content" id="main-content">
             <div class="summary-grid">
                 <div class="stat-box">
-                    <div class="stat-label">Nodes</div>
+                    <div class="stat-label" data-i18n="summary.nodes">节点</div>
                     <div class="stat-value" id="stat-total">0</div>
                 </div>
                 <div class="stat-box success">
-                    <div class="stat-label">Online</div>
+                    <div class="stat-label" data-i18n="summary.online">在线</div>
                     <div class="stat-value" id="stat-online">0</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Total GPUs</div>
+                    <div class="stat-label" data-i18n="summary.totalGpus">GPU 总数</div>
                     <div class="stat-value" id="stat-gpus">0</div>
                 </div>
                 <div class="stat-box primary">
-                    <div class="stat-label">Avg Util</div>
+                    <div class="stat-label" data-i18n="summary.avgUtil">平均利用率</div>
                     <div class="stat-value" id="stat-util">0%</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Avg Mem</div>
+                    <div class="stat-label" data-i18n="summary.avgMem">平均显存</div>
                     <div class="stat-value" id="stat-mem">0%</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-label">Power</div>
+                    <div class="stat-label" data-i18n="summary.power">功耗</div>
                     <div class="stat-value" id="stat-power">0 W</div>
                 </div>
             </div>
 
             <div class="nodes-grid" id="nodes-container">
-                <div class="empty-state">Loading cluster data...</div>
+                <div class="empty-state" data-i18n="empty.loading">正在加载集群数据...</div>
             </div>
         </main>
 
         <aside class="chart-panel" id="chart-panel">
             <div class="detail-header">
                 <div style="flex: 1;">
-                    <h2 class="detail-title" id="chart-node-title">Node Overview</h2>
+                    <h2 class="detail-title" id="chart-node-title">节点概览</h2>
                     <div class="detail-host" id="chart-node-host">-</div>
                     <div id="gpu-occupancy-container"
                         style="display:none; margin-top: 0.75rem; align-items: center; gap: 0.5rem;">
-                        <input type="text" id="gpu-occupant-input" placeholder="Who is using this GPU?"
+                        <input type="text" id="gpu-occupant-input" data-i18n-placeholder="occupancy.placeholder" placeholder="谁在使用这张 GPU？"
                             style="width: auto; flex: 1; padding: 0.3rem 0.5rem; font-size: 0.75rem;">
                         <button class="btn btn-primary" onclick="saveGpuOccupancy()"
-                            style="padding: 0.3rem 0.6rem; font-size: 0.75rem;">Save</button>
+                            style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" data-i18n="actions.save">保存</button>
                     </div>
-                    <a class="back-link" id="chart-back-link" onclick="toggleSelectNode(selectedNodeId, null)">← Back to
-                        Overview</a>
+                    <div id="gpu-reservation-container" class="reservation-panel" style="display:none; margin-top:0.9rem;">
+                        <div class="reservation-title">
+                            <span data-i18n="reservation.title">GPU 预约</span>
+                            <span id="reservation-selected-label"></span>
+                        </div>
+                        <div class="reservation-grid">
+                            <div class="reservation-field">
+                                <label for="reservation-date" data-i18n="reservation.date">日期</label>
+                                <input type="date" id="reservation-date" onchange="renderSelectedReservations()">
+                            </div>
+                            <div class="reservation-field">
+                                <label for="reservation-user" data-i18n="reservation.user">使用人</label>
+                                <input type="text" id="reservation-user" data-i18n-placeholder="reservation.userPlaceholder" placeholder="姓名">
+                            </div>
+                            <div class="reservation-field">
+                                <label for="reservation-start" data-i18n="reservation.start">开始</label>
+                                <input type="time" id="reservation-start">
+                            </div>
+                            <div class="reservation-field">
+                                <label for="reservation-end" data-i18n="reservation.end">结束</label>
+                                <input type="time" id="reservation-end">
+                            </div>
+                            <div class="reservation-field wide">
+                                <label for="reservation-purpose" data-i18n="reservation.purpose">用途</label>
+                                <textarea id="reservation-purpose" data-i18n-placeholder="reservation.purposePlaceholder" placeholder="训练、推理、调试..."></textarea>
+                            </div>
+                        </div>
+                        <div class="reservation-actions">
+                            <button class="btn btn-primary" onclick="saveGpuReservation()" data-i18n="actions.reserve">预约</button>
+                            <div class="reservation-message" id="reservation-message"></div>
+                        </div>
+                        <div class="reservation-list" id="reservation-list"></div>
+                    </div>
+                    <a class="back-link" id="chart-back-link" onclick="toggleSelectNode(selectedNodeId, null)" data-i18n="detail.back">← 返回概览</a>
                 </div>
-                <button class="btn-close" onclick="closeDetails()" title="Close details"
+                <button class="btn-close" onclick="closeDetails()" data-i18n-title="detail.close" title="关闭详情"
                     style="margin-left: 1rem;">×</button>
             </div>
 
@@ -913,12 +1184,12 @@
                     <input type="checkbox" id="compare-switch" onchange="toggleCompare(event)">
                     <span class="slider"></span>
                 </label>
-                <span>Compare all GPUs</span>
+                <span data-i18n="detail.compareAll">比较全部 GPU</span>
             </div>
 
             <div class="chart-container">
                 <div class="chart-title">
-                    <span>GPU Utilization (%)</span>
+                    <span data-i18n="charts.util">GPU 利用率 (%)</span>
                     <span class="chart-stats-text" id="stat-util-text"></span>
                 </div>
                 <div class="chart-wrapper"><canvas id="chartUtil"></canvas></div>
@@ -926,7 +1197,7 @@
 
             <div class="chart-container">
                 <div class="chart-title">
-                    <span>Memory Usage</span>
+                    <span data-i18n="charts.mem">显存使用</span>
                     <span class="chart-stats-text" id="stat-mem-text"></span>
                 </div>
                 <div class="chart-wrapper"><canvas id="chartMem"></canvas></div>
@@ -934,7 +1205,7 @@
 
             <div class="chart-container">
                 <div class="chart-title">
-                    <span>Temperature (°C)</span>
+                    <span data-i18n="charts.temp">温度 (°C)</span>
                     <span class="chart-stats-text" id="stat-temp-text"></span>
                 </div>
                 <div class="chart-wrapper"><canvas id="chartTemp"></canvas></div>
@@ -942,7 +1213,7 @@
 
             <div class="chart-container">
                 <div class="chart-title">
-                    <span>Power Draw (W)</span>
+                    <span data-i18n="charts.power">功耗 (W)</span>
                     <span class="chart-stats-text" id="stat-power-text"></span>
                 </div>
                 <div class="chart-wrapper"><canvas id="chartPower"></canvas></div>
@@ -951,14 +1222,338 @@
     </div>
 
     <script>
-        let nodeAliases = JSON.parse(localStorage.getItem('gpu_hot_node_aliases') || '{}');
+        const LANG_KEY = 'gpu_hot_lang';
+        const ADMIN_TOKEN_KEY = 'gpu_hot_admin_token';
+        let currentLang = localStorage.getItem(LANG_KEY) || 'zh';
+        let pendingAdminTokenResolve = null;
+
+        const I18N = {
+            zh: {
+                'header.autoRefresh': '自动刷新：10秒',
+                'status.healthy': '健康',
+                'status.offline': '离线',
+                'status.online': '在线',
+                'status.offlineStale': '离线 / 过期',
+                'filters.search': '搜索',
+                'filters.searchPlaceholder': '节点 ID 或主机名...',
+                'filters.providerKeyword': '供应商关键词',
+                'filters.providerPlaceholder': '例如 AIR / 火山 / 金磊...',
+                'filters.status': '状态',
+                'filters.all': '全部',
+                'filters.sortBy': '排序',
+                'filters.nodeName': '节点名称',
+                'filters.clear': '清空筛选',
+                'summary.nodes': '节点',
+                'summary.online': '在线',
+                'summary.totalGpus': 'GPU 总数',
+                'summary.avgUtil': '平均利用率',
+                'summary.avgMem': '平均显存',
+                'summary.power': '功耗',
+                'metrics.utilization': '利用率',
+                'metrics.memory': '显存',
+                'metrics.temperature': '温度',
+                'metrics.power': '功耗',
+                'metrics.utilShort': '利用率',
+                'metrics.memShort': '显存',
+                'metrics.tempShort': '温度',
+                'metrics.pwrShort': '功耗',
+                'empty.loading': '正在加载集群数据...',
+                'empty.noMatch': '没有符合筛选条件的节点',
+                'empty.noGpuData': '没有 GPU 数据',
+                'detail.nodeOverview': '节点概览',
+                'detail.unknown': '未知',
+                'detail.overviewSuffix': '概览',
+                'detail.back': '← 返回概览',
+                'detail.close': '关闭详情',
+                'detail.compareAll': '比较全部 GPU',
+                'detail.host': '主机',
+                'detail.original': '原始名称',
+                'detail.provider': '服务商',
+                'detail.note': '备注',
+                'detail.seen': '上报',
+                'detail.avgUtil': '平均利用率',
+                'occupancy.placeholder': '谁在使用这张 GPU？',
+                'reservation.title': 'GPU 预约',
+                'reservation.date': '日期',
+                'reservation.user': '使用人',
+                'reservation.userPlaceholder': '姓名',
+                'reservation.start': '开始',
+                'reservation.end': '结束',
+                'reservation.purpose': '用途',
+                'reservation.purposePlaceholder': '训练、推理、调试...',
+                'reservation.noneForDate': '当天没有预约。',
+                'reservation.currentBadge': '当前：{user} 到 {time}',
+                'reservation.nextBadge': '下一预约：{user} {day} {start}-{end}',
+                'reservation.required': '日期、时间和使用人必填。',
+                'reservation.endAfterStart': '结束时间必须晚于开始时间。',
+                'reservation.overlap': '这个时间段和已有预约冲突。',
+                'reservation.saved': '已预约。',
+                'reservation.deleteConfirm': '删除这条预约？',
+                'reservation.deleteFailed': '删除失败：',
+                'actions.save': '保存',
+                'actions.reserve': '预约',
+                'actions.delete': '删除',
+                'actions.cancel': '取消',
+                'actions.deleteNode': '删除节点',
+                'actions.editNode': '编辑节点别名',
+                'alerts.adminTokenRequired': '此操作需要管理员 token',
+                'alerts.saveFailed': '保存失败：',
+                'alerts.enterAdminToken': '请输入管理员 token',
+                'alerts.failed': '失败：',
+                'alerts.error': '错误：',
+                'alerts.unknownError': '未知错误',
+                'adminToken.title': '管理员验证',
+                'adminToken.description': '这个操作会修改中心节点数据，请输入管理员 token。',
+                'adminToken.label': '管理员 Token',
+                'adminToken.placeholder': '输入管理员 token',
+                'adminToken.confirm': '继续',
+                'adminToken.empty': '请输入管理员 token。',
+                'charts.util': 'GPU 利用率 (%)',
+                'charts.mem': '显存使用',
+                'charts.temp': '温度 (°C)',
+                'charts.power': '功耗 (W)',
+                'charts.cur': '当前',
+                'charts.min': '最小',
+                'charts.max': '最大',
+                'charts.avg': '平均',
+                'charts.clusterAvg': '集群平均',
+                'charts.clusterMemory': '集群显存',
+                'charts.total': '总计',
+                'modal.editTitle': '编辑节点显示信息',
+                'modal.editingNode': '正在编辑节点 ID：',
+                'modal.displayName': '显示名称',
+                'modal.provider': '服务商',
+                'modal.providerIcon': '服务商图标 URL',
+                'modal.note': '备注',
+                'modal.deleteTitle': '删除节点',
+                'modal.deleteConfirm': '确定要从看板中移除这个节点吗？',
+                'modal.adminToken': '管理员 Token（必填）',
+                'modal.adminTokenPlaceholder': '输入管理员 token',
+            },
+            en: {
+                'header.autoRefresh': 'Refresh: 10s',
+                'status.healthy': 'Healthy',
+                'status.offline': 'Offline',
+                'status.online': 'Online',
+                'status.offlineStale': 'Offline / Stale',
+                'filters.search': 'Search',
+                'filters.searchPlaceholder': 'Node ID or Host...',
+                'filters.providerKeyword': 'Provider keyword',
+                'filters.providerPlaceholder': 'e.g. AIR / Volcano / Jinlei...',
+                'filters.status': 'Status',
+                'filters.all': 'All',
+                'filters.sortBy': 'Sort By',
+                'filters.nodeName': 'Node Name',
+                'filters.clear': 'Clear filters',
+                'summary.nodes': 'Nodes',
+                'summary.online': 'Online',
+                'summary.totalGpus': 'Total GPUs',
+                'summary.avgUtil': 'Avg Util',
+                'summary.avgMem': 'Avg Mem',
+                'summary.power': 'Power',
+                'metrics.utilization': 'Utilization',
+                'metrics.memory': 'Memory',
+                'metrics.temperature': 'Temperature',
+                'metrics.power': 'Power',
+                'metrics.utilShort': 'UTIL',
+                'metrics.memShort': 'MEM',
+                'metrics.tempShort': 'TEMP',
+                'metrics.pwrShort': 'PWR',
+                'empty.loading': 'Loading cluster data...',
+                'empty.noMatch': 'No nodes match filter criteria',
+                'empty.noGpuData': 'No GPU Data',
+                'detail.nodeOverview': 'Node Overview',
+                'detail.unknown': 'Unknown',
+                'detail.overviewSuffix': 'Overview',
+                'detail.back': '← Back to Overview',
+                'detail.close': 'Close details',
+                'detail.compareAll': 'Compare all GPUs',
+                'detail.host': 'Host',
+                'detail.original': 'Original',
+                'detail.provider': 'Provider',
+                'detail.note': 'Note',
+                'detail.seen': 'Seen',
+                'detail.avgUtil': 'Avg Util',
+                'occupancy.placeholder': 'Who is using this GPU?',
+                'reservation.title': 'GPU Reservation',
+                'reservation.date': 'Date',
+                'reservation.user': 'User',
+                'reservation.userPlaceholder': 'Name',
+                'reservation.start': 'Start',
+                'reservation.end': 'End',
+                'reservation.purpose': 'Purpose',
+                'reservation.purposePlaceholder': 'Training, inference, debugging...',
+                'reservation.noneForDate': 'No reservations for this date.',
+                'reservation.currentBadge': 'Now: {user} until {time}',
+                'reservation.nextBadge': 'Next: {user} {day} {start}-{end}',
+                'reservation.required': 'Date, time, and user are required.',
+                'reservation.endAfterStart': 'End time must be after start time.',
+                'reservation.overlap': 'This time overlaps an existing reservation.',
+                'reservation.saved': 'Reserved.',
+                'reservation.deleteConfirm': 'Delete this reservation?',
+                'reservation.deleteFailed': 'Delete failed: ',
+                'actions.save': 'Save',
+                'actions.reserve': 'Reserve',
+                'actions.delete': 'Delete',
+                'actions.cancel': 'Cancel',
+                'actions.deleteNode': 'Delete Node',
+                'actions.editNode': 'Edit Node Alias',
+                'alerts.adminTokenRequired': 'Admin token required for this action',
+                'alerts.saveFailed': 'Save failed: ',
+                'alerts.enterAdminToken': 'Please enter Admin Token',
+                'alerts.failed': 'Failed: ',
+                'alerts.error': 'Error: ',
+                'alerts.unknownError': 'Unknown error',
+                'adminToken.title': 'Admin verification',
+                'adminToken.description': 'This action changes center-node data. Enter the admin token to continue.',
+                'adminToken.label': 'Admin Token',
+                'adminToken.placeholder': 'Enter admin token',
+                'adminToken.confirm': 'Continue',
+                'adminToken.empty': 'Please enter admin token.',
+                'charts.util': 'GPU Utilization (%)',
+                'charts.mem': 'Memory Usage',
+                'charts.temp': 'Temperature (°C)',
+                'charts.power': 'Power Draw (W)',
+                'charts.cur': 'Cur',
+                'charts.min': 'Min',
+                'charts.max': 'Max',
+                'charts.avg': 'Avg',
+                'charts.clusterAvg': 'Cluster Avg',
+                'charts.clusterMemory': 'Cluster Memory',
+                'charts.total': 'Total',
+                'modal.editTitle': 'Edit Node Display Info',
+                'modal.editingNode': 'Editing Node ID: ',
+                'modal.displayName': 'Display Name',
+                'modal.provider': 'Provider',
+                'modal.providerIcon': 'Provider Icon URL',
+                'modal.note': 'Note',
+                'modal.deleteTitle': 'Delete Node',
+                'modal.deleteConfirm': 'Are you sure you want to remove this node from the dashboard?',
+                'modal.adminToken': 'Admin Token (Required)',
+                'modal.adminTokenPlaceholder': 'Enter admin token',
+            }
+        };
+
+        function t(key, values = {}) {
+            const template = (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+            return template.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+        }
+
+        function applyTranslations() {
+            document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+            document.querySelectorAll('[data-i18n]').forEach((el) => {
+                el.textContent = t(el.dataset.i18n);
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+                el.placeholder = t(el.dataset.i18nPlaceholder);
+            });
+            document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+                el.title = t(el.dataset.i18nTitle);
+            });
+            const langButton = document.getElementById('lang-toggle');
+            if (langButton) langButton.textContent = currentLang === 'zh' ? 'EN' : '中文';
+            updateSummary();
+            renderNodes();
+            if (selectedNodeId && globalNodes[selectedNodeId]) {
+                updateDetailText(selectedNodeId, selectedGpuIndex);
+                if (selectedGpuIndex !== null) renderSelectedReservations();
+                fetchHistory(selectedNodeId);
+            }
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            localStorage.setItem(LANG_KEY, currentLang);
+            applyTranslations();
+        }
+
+        function interpolate(key, values) {
+            return t(key, values);
+        }
+
+        function getStoredAdminToken() {
+            try {
+                return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function setStoredAdminToken(token) {
+            try {
+                if (token) sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+                else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+            } catch (e) { }
+        }
+
+        function requestAdminToken(options = {}) {
+            const force = !!options.force;
+            const promptUser = options.promptUser !== false;
+            const stored = force ? '' : getStoredAdminToken();
+            if (stored || !promptUser) return Promise.resolve(stored);
+
+            return new Promise((resolve) => {
+                pendingAdminTokenResolve = resolve;
+                const backdrop = document.getElementById('admin-token-modal-backdrop');
+                const input = document.getElementById('admin-token-input');
+                const error = document.getElementById('admin-token-error');
+                error.textContent = '';
+                input.value = '';
+                backdrop.classList.add('active');
+                setTimeout(() => input.focus(), 30);
+            });
+        }
+
+        function confirmAdminTokenModal() {
+            const input = document.getElementById('admin-token-input');
+            const error = document.getElementById('admin-token-error');
+            const token = input.value.trim();
+            if (!token) {
+                error.textContent = t('adminToken.empty');
+                return;
+            }
+            setStoredAdminToken(token);
+            closeAdminTokenModal(token);
+        }
+
+        function cancelAdminTokenModal() {
+            closeAdminTokenModal('');
+        }
+
+        function closeAdminTokenModal(token) {
+            document.getElementById('admin-token-modal-backdrop').classList.remove('active');
+            if (pendingAdminTokenResolve) {
+                pendingAdminTokenResolve(token);
+                pendingAdminTokenResolve = null;
+            }
+        }
+
+        async function adminFetch(url, options = {}) {
+            let token = await requestAdminToken();
+            if (!token) throw new Error(t('alerts.adminTokenRequired'));
+
+            const makeOptions = (adminToken) => {
+                const headers = new Headers(options.headers || {});
+                headers.set('X-GPU-Hub-Admin-Token', adminToken);
+                return { ...options, headers };
+            };
+
+            let res = await fetch(url, makeOptions(token));
+            if (res.status === 401) {
+                setStoredAdminToken('');
+                token = await requestAdminToken({ force: true });
+                if (!token) return res;
+                res = await fetch(url, makeOptions(token));
+            }
+            return res;
+        }
 
         function getNodeDisplayInfo(id, info) {
             const hostname = info && info.hostname ? info.hostname : '';
-            const alias = nodeAliases[id] || nodeAliases[hostname] || {};
+            const alias = (info && info.alias) || {};
             return {
                 displayName: alias.displayName || id,
-                hostname: hostname || 'Unknown',
+                hostname: hostname || t('detail.unknown'),
                 originalName: id,
                 provider: alias.provider || '',
                 providerIcon: alias.providerIcon || '',
@@ -966,7 +1561,215 @@
             };
         }
 
-        let gpuOccupancy = JSON.parse(localStorage.getItem('gpu_hot_gpu_occupancy') || '{}');
+        function getGpuOccupant(id, gpuIdx) {
+            const info = globalNodes[id];
+            if (!info || !info.gpu_occupancy) return '';
+            return info.gpu_occupancy[gpuIdx] || '';
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[ch]));
+        }
+
+        function getGpuReservations(id, gpuIdx) {
+            const info = globalNodes[id];
+            const reservations = info?.gpu_reservations?.[gpuIdx] || [];
+            return [...reservations].sort((a, b) => new Date(a.start) - new Date(b.start));
+        }
+
+        function formatDateInput(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatTimeInput(date) {
+            return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function formatClock(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '-';
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatDay(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '';
+            return date.toLocaleDateString([], { month: '2-digit', day: '2-digit' });
+        }
+
+        function formatShortDateTime(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '-';
+            const day = date.toLocaleDateString([], { month: '2-digit', day: '2-digit' });
+            const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            return `${day} ${time}`;
+        }
+
+        function getReservationTimeline(id, gpuIdx) {
+            const now = new Date();
+            const reservations = getGpuReservations(id, gpuIdx);
+            const current = reservations.find((item) => {
+                const start = new Date(item.start);
+                const end = new Date(item.end);
+                return start <= now && now < end;
+            });
+            const next = reservations.find((item) => new Date(item.start) > now);
+            return { current, next };
+        }
+
+        function getReservationBadge(id, gpuIdx) {
+            const { current, next } = getReservationTimeline(id, gpuIdx);
+            if (current) {
+                return `<span class="reservation-badge">${interpolate('reservation.currentBadge', { user: escapeHtml(current.user), time: formatClock(current.end) })}</span>`;
+            }
+            if (next) {
+                return `<span class="reservation-badge next">${interpolate('reservation.nextBadge', { user: escapeHtml(next.user), day: formatDay(next.start), start: formatClock(next.start), end: formatClock(next.end) })}</span>`;
+            }
+            return '';
+        }
+
+        function setReservationDefaults() {
+            const dateInput = document.getElementById('reservation-date');
+            const startInput = document.getElementById('reservation-start');
+            const endInput = document.getElementById('reservation-end');
+            const now = new Date();
+            const start = new Date(now);
+            start.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
+            const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+            if (formatDateInput(end) !== formatDateInput(start)) {
+                end.setFullYear(start.getFullYear(), start.getMonth(), start.getDate());
+                end.setHours(23, 59, 0, 0);
+            }
+            dateInput.value = formatDateInput(start);
+            startInput.value = formatTimeInput(start);
+            endInput.value = formatTimeInput(end);
+            document.getElementById('reservation-message').textContent = '';
+            document.getElementById('reservation-message').className = 'reservation-message';
+        }
+
+        function buildLocalDate(dateValue, timeValue) {
+            if (!dateValue || !timeValue) return null;
+            const date = new Date(`${dateValue}T${timeValue}:00`);
+            return Number.isNaN(date.getTime()) ? null : date;
+        }
+
+        function renderSelectedReservations() {
+            if (!selectedNodeId || selectedGpuIndex === null) return;
+            const label = document.getElementById('reservation-selected-label');
+            label.textContent = `${selectedNodeId} / GPU ${selectedGpuIndex}`;
+
+            const selectedDate = document.getElementById('reservation-date').value;
+            const list = document.getElementById('reservation-list');
+            const reservations = getGpuReservations(selectedNodeId, selectedGpuIndex)
+                .filter((item) => !selectedDate || formatDateInput(new Date(item.start)) === selectedDate);
+
+            if (!reservations.length) {
+                list.innerHTML = `<div class="reservation-time">${t('reservation.noneForDate')}</div>`;
+                return;
+            }
+
+            const now = new Date();
+            list.innerHTML = reservations.map((item) => {
+                const start = new Date(item.start);
+                const end = new Date(item.end);
+                const stateClass = start <= now && now < end ? 'current' : (end < now ? 'past' : '');
+                const purpose = item.purpose ? `<div class="reservation-purpose">${escapeHtml(item.purpose)}</div>` : '';
+                return `
+                    <div class="reservation-item ${stateClass}">
+                        <div>
+                            <div class="reservation-user">${escapeHtml(item.user)}</div>
+                            <div class="reservation-time">${formatClock(item.start)} - ${formatClock(item.end)}</div>
+                            ${purpose}
+                        </div>
+                        <button class="reservation-delete" onclick="deleteGpuReservation('${escapeHtml(item.id)}')">${t('actions.delete')}</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveGpuReservation() {
+            if (!selectedNodeId || selectedGpuIndex === null) return;
+            const message = document.getElementById('reservation-message');
+            message.className = 'reservation-message';
+            message.textContent = '';
+
+            const dateValue = document.getElementById('reservation-date').value;
+            const start = buildLocalDate(dateValue, document.getElementById('reservation-start').value);
+            const end = buildLocalDate(dateValue, document.getElementById('reservation-end').value);
+            const user = document.getElementById('reservation-user').value.trim();
+            const purpose = document.getElementById('reservation-purpose').value.trim();
+
+            if (!start || !end || !user) {
+                message.className = 'reservation-message error';
+                message.textContent = t('reservation.required');
+                return;
+            }
+            if (end <= start) {
+                message.className = 'reservation-message error';
+                message.textContent = t('reservation.endAfterStart');
+                return;
+            }
+
+            const nodeId = selectedNodeId;
+            const gpuIdx = selectedGpuIndex;
+            try {
+                const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/${encodeURIComponent(gpuIdx)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user,
+                        purpose,
+                        start: start.toISOString(),
+                        end: end.toISOString()
+                    })
+                });
+                if (res.status === 409) throw new Error(t('reservation.overlap'));
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const body = await res.json();
+                if (!globalNodes[nodeId].gpu_reservations) globalNodes[nodeId].gpu_reservations = {};
+                if (!globalNodes[nodeId].gpu_reservations[gpuIdx]) globalNodes[nodeId].gpu_reservations[gpuIdx] = [];
+                globalNodes[nodeId].gpu_reservations[gpuIdx].push(body.reservation);
+                document.getElementById('reservation-purpose').value = '';
+                message.textContent = t('reservation.saved');
+            } catch (e) {
+                message.className = 'reservation-message error';
+                message.textContent = e.message;
+                return;
+            }
+            renderSelectedReservations();
+            renderNodes();
+        }
+
+        async function deleteGpuReservation(reservationId) {
+            if (!selectedNodeId || selectedGpuIndex === null) return;
+            if (!window.confirm(t('reservation.deleteConfirm'))) return;
+            const nodeId = selectedNodeId;
+            const gpuIdx = selectedGpuIndex;
+            try {
+                const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/${encodeURIComponent(gpuIdx)}/${encodeURIComponent(reservationId)}`, {
+                    method: 'DELETE'
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            } catch (e) {
+                const message = document.getElementById('reservation-message');
+                message.className = 'reservation-message error';
+                message.textContent = t('reservation.deleteFailed') + e.message;
+                return;
+            }
+            const reservations = globalNodes[nodeId]?.gpu_reservations?.[gpuIdx] || [];
+            globalNodes[nodeId].gpu_reservations[gpuIdx] = reservations.filter((item) => item.id !== reservationId);
+            renderSelectedReservations();
+            renderNodes();
+        }
 
         let globalNodes = {};
         let selectedNodeId = null;
@@ -1004,12 +1807,14 @@
             selectedNodeId = null;
             selectedGpuIndex = null;
             document.getElementById('chart-panel').classList.remove('active');
+            document.getElementById('gpu-reservation-container').style.display = 'none';
             renderNodes();
         }
 
         function clearFilters(e) {
             e.preventDefault();
             document.getElementById('search-input').value = '';
+            document.getElementById('provider-filter-input').value = '';
             document.getElementById('filter-status').value = 'all';
             document.getElementById('sort-by').value = 'name';
             renderNodes();
@@ -1025,11 +1830,18 @@
             const width = 50, height = 16, pad = 1;
             const len = data.length;
             const stepX = (width - pad * 2) / (len - 1);
+            const minVal = Math.min(...data);
+            const maxVal = Math.max(...data);
+            const range = maxVal - minVal;
+            const yFor = (value) => {
+                if (range < 0.01) return height / 2;
+                return height - pad - ((value - minVal) / range) * (height - pad * 2);
+            };
 
-            let path = `M ${pad} ${height - pad - (data[0] / 100) * (height - pad * 2)}`;
+            let path = `M ${pad} ${yFor(data[0])}`;
             for (let i = 1; i < len; i++) {
                 const x = pad + i * stepX;
-                const y = height - pad - (data[i] / 100) * (height - pad * 2);
+                const y = yFor(data[i]);
                 path += ` L ${x} ${y}`;
             }
             return `<svg class="sparkline-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><path d="${path}" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1047,6 +1859,7 @@
                 renderNodes();
                 if (selectedNodeId && globalNodes[selectedNodeId]) {
                     fetchHistory(selectedNodeId);
+                    if (selectedGpuIndex !== null) renderSelectedReservations();
                 }
             } catch (e) {
                 console.error("Failed to fetch nodes:", e);
@@ -1083,15 +1896,16 @@
             const dot = document.getElementById('cluster-dot');
             const txt = document.getElementById('cluster-text');
             if (nodes.length && onlineCount === 0) {
-                dot.className = "dot offline"; txt.innerText = "Offline";
+                dot.className = "dot offline"; txt.innerText = t('status.offline');
             } else {
-                dot.className = "dot"; txt.innerText = "Healthy";
+                dot.className = "dot"; txt.innerText = t('status.healthy');
             }
         }
 
         function renderNodes() {
             const container = document.getElementById('nodes-container');
             const searchParams = document.getElementById('search-input').value.toLowerCase();
+            const providerParams = document.getElementById('provider-filter-input').value.toLowerCase();
             const statusFilter = document.getElementById('filter-status').value;
             const sortFilter = document.getElementById('sort-by').value;
 
@@ -1110,6 +1924,7 @@
 
             filtered = filtered.filter(item => {
                 if (statusFilter !== 'all' && item.info.status !== statusFilter) return false;
+                if (providerParams && !item.display.provider.toLowerCase().includes(providerParams)) return false;
                 if (searchParams) {
                     const match = item.id.toLowerCase().includes(searchParams) ||
                         item.display.hostname.toLowerCase().includes(searchParams) ||
@@ -1131,7 +1946,7 @@
 
             container.innerHTML = '';
             if (filtered.length === 0) {
-                container.innerHTML = '<div class="empty-state">No nodes match filter criteria</div>';
+                container.innerHTML = `<div class="empty-state">${t('empty.noMatch')}</div>`;
                 return;
             }
 
@@ -1150,35 +1965,40 @@
                     const mu = g.memory_used || 0;
                     const mt = g.memory_total || 1;
                     const mp = (mu / mt) * 100;
-                    const t = g.temperature || 0;
+                    const temp = g.temperature || 0;
 
                     let statusCls = '';
                     if (!isOffline) {
-                        if (t > 80 || u > 95 || mp > 95) statusCls = 'danger';
-                        else if (t > 70 || u > 80 || mp > 85) statusCls = 'warning';
+                        if (temp > 80 || u > 95 || mp > 95) statusCls = 'danger';
+                        else if (temp > 70 || u > 80 || mp > 85) statusCls = 'warning';
                     }
 
                     const isGpuSelected = isCardSelected && selectedGpuIndex === idx;
                     const sparkline = g.history_util ? generateSparklineSVG(g.history_util) : '';
+                    const reservationBadge = getReservationBadge(id, idx);
+                    if (reservationBadge && !statusCls) statusCls = 'reserved';
 
+                    const occupant = (info.gpu_occupancy && info.gpu_occupancy[idx]) || '';
                     gpusHtml += `
                 <div class="gpu-item ${statusCls} ${isGpuSelected ? 'selected' : ''}" onclick="event.stopPropagation(); toggleSelectNode('${id}', '${idx}')">
-                    <div class="gpu-index" style="display:flex; justify-content:space-between; align-items:center;">
-                        <span>GPU ${idx} <span class="name">${g.name?.replace('NVIDIA ', '') || ''}</span></span>
-                        ${gpuOccupancy[id] && gpuOccupancy[id][idx] ? `<span style="font-size:0.6rem; background:rgba(0,184,255,0.2); color:var(--primary); padding:2px 4px; border-radius:3px;">${gpuOccupancy[id][idx]}</span>` : ''}
+                    <div class="gpu-core">
+                        <div class="gpu-index" style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>GPU ${idx} <span class="name">${g.name?.replace('NVIDIA ', '') || ''}</span></span>
+                            ${occupant ? `<span style="font-size:0.6rem; background:rgba(0,184,255,0.2); color:var(--primary); padding:2px 4px; border-radius:3px;">${occupant}</span>` : ''}
+                        </div>
+                        <div class="gpu-metrics">
+                            <div><span style="font-size:0.6rem">${t('metrics.utilShort')}</span><span class="gpu-val">${u.toFixed(0)}%</span></div>
+                            <div><span style="font-size:0.6rem">${t('metrics.memShort')}</span><span class="gpu-val">${(mu / 1024).toFixed(0)}G</span></div>
+                            <div><span style="font-size:0.6rem">${t('metrics.tempShort')}</span><span class="gpu-val">${temp}°C</span></div>
+                            <div class="gpu-metric-power"><span style="font-size:0.6rem">${t('metrics.pwrShort')}</span><span class="gpu-val">${(g.power_draw || 0).toFixed(0)}W</span>${sparkline}</div>
+                        </div>
                     </div>
-                    <div class="gpu-metrics">
-                        <div><span style="font-size:0.6rem">UTIL</span><span class="gpu-val">${u.toFixed(0)}%</span></div>
-                        <div><span style="font-size:0.6rem">MEM</span><span class="gpu-val">${(mu / 1024).toFixed(0)}G</span></div>
-                        <div><span style="font-size:0.6rem">TEMP</span><span class="gpu-val">${t}°C</span></div>
-                        <div><span style="font-size:0.6rem">PWR</span><span class="gpu-val">${(g.power_draw || 0).toFixed(0)}W</span></div>
-                    </div>
-                    ${sparkline}
+                    <div class="gpu-reservation-row">${reservationBadge}</div>
                 </div>
             `;
                 });
 
-                if (!gpusHtml) gpusHtml = '<div style="grid-column:1/-1; color:var(--text-weak); font-size:0.75rem; text-align:center; padding:1rem">No GPU Data</div>';
+                if (!gpusHtml) gpusHtml = `<div style="grid-column:1/-1; color:var(--text-weak); font-size:0.75rem; text-align:center; padding:1rem">${t('empty.noGpuData')}</div>`;
 
                 let titleHtml = display.displayName;
                 if (display.providerIcon) {
@@ -1186,24 +2006,24 @@
                 }
 
                 let providerHtml = display.provider ? `<div class="provider-badge">${display.provider}</div>` : '';
-                let noteHtml = display.note ? `<div class="note-text">Note: ${display.note}</div>` : '';
+                let noteHtml = display.note ? `<div class="note-text">${t('detail.note')}: ${display.note}</div>` : '';
 
                 card.innerHTML = `
             <div class="node-header">
                 <div class="node-title-row">
                     <div style="flex:1">
                         <h2 class="node-title">${titleHtml}</h2>
-                        <div class="node-host">Host: ${display.hostname}</div>
-                        <div class="node-host">Original: ${display.originalName}</div>
+                        <div class="node-host">${t('detail.host')}: ${display.hostname}</div>
+                        <div class="node-host">${t('detail.original')}: ${display.originalName}</div>
                         ${providerHtml}
                         ${noteHtml}
                     </div>
                     <div style="display:flex; align-items:center;">
-                        <span class="status-badge ${info.status}">${info.status}</span>
-                        <button class="btn-edit" title="Edit Node Alias" onclick="openEditNodeModal(event, '${id}')">
+                        <span class="status-badge ${info.status}">${info.status === 'online' ? t('status.online') : t('status.offline')}</span>
+                        <button class="btn-edit" title="${t('actions.editNode')}" onclick="openEditNodeModal(event, '${id}')">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                         </button>
-                        <button class="btn-delete" title="Delete Node" onclick="openDeleteModal(event, '${id}')">
+                        <button class="btn-delete" title="${t('actions.deleteNode')}" onclick="openDeleteModal(event, '${id}')">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
                         </button>
                     </div>
@@ -1211,12 +2031,34 @@
             </div>
             <div class="gpus-container">${gpusHtml}</div>
             <div class="node-footer">
-                <span>${gc} GPUs • Avg Util: ${avgU.toFixed(1)}%</span>
-                <span>Seen: ${new Date(info.last_seen * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                <span>${gc} GPUs • ${t('detail.avgUtil')}: ${avgU.toFixed(1)}%</span>
+                <span>${t('detail.seen')}: ${formatShortDateTime(info.last_seen * 1000)}</span>
             </div>
         `;
                 container.appendChild(card);
             });
+        }
+
+        function updateDetailText(id, gpuIdx) {
+            const node = globalNodes[id];
+            if (!node) return;
+            const display = getNodeDisplayInfo(id, node);
+
+            let titleHtml = display.displayName;
+            if (display.providerIcon) {
+                titleHtml = `<img src="${display.providerIcon}" class="provider-icon-large" onerror="this.style.display='none'" />` + titleHtml;
+            }
+
+            if (gpuIdx !== null) {
+                document.getElementById('chart-node-title').innerHTML = `${titleHtml} / <span style="color:var(--primary)">GPU ${gpuIdx}</span>`;
+            } else {
+                document.getElementById('chart-node-title').innerHTML = `${titleHtml} ${t('detail.overviewSuffix')}`;
+            }
+
+            let hostHtml = `${t('detail.host')}: ${display.hostname} <span style="opacity:0.6;margin-left:8px;">${t('detail.original')}: ${display.originalName}</span>`;
+            if (display.provider) hostHtml += ` <span style="opacity:0.8;margin-left:8px;color:var(--primary)">${t('detail.provider')}: ${display.provider}</span>`;
+            if (display.note) hostHtml += `<div style="opacity:0.6;margin-top:4px;font-style:italic">${t('detail.note')}: ${display.note}</div>`;
+            document.getElementById('chart-node-host').innerHTML = hostHtml;
         }
 
         function toggleSelectNode(id, gpuIdx = null) {
@@ -1230,47 +2072,54 @@
                 const node = globalNodes[id];
 
                 if (node) {
-                    const display = getNodeDisplayInfo(id, node);
-
-                    let titleHtml = display.displayName;
-                    if (display.providerIcon) {
-                        titleHtml = `<img src="${display.providerIcon}" class="provider-icon-large" onerror="this.style.display='none'" />` + titleHtml;
-                    }
+                    updateDetailText(id, gpuIdx);
 
                     if (gpuIdx !== null) {
-                        document.getElementById('chart-node-title').innerHTML = `${titleHtml} / <span style="color:var(--primary)">GPU ${gpuIdx}</span>`;
                         document.getElementById('chart-back-link').style.display = 'inline-block';
                         document.getElementById('compare-toggle-container').style.display = 'none';
 
                         document.getElementById('gpu-occupancy-container').style.display = 'flex';
-                        const occ = gpuOccupancy[id] && gpuOccupancy[id][gpuIdx] ? gpuOccupancy[id][gpuIdx] : '';
-                        document.getElementById('gpu-occupant-input').value = occ;
+                        document.getElementById('gpu-occupant-input').value = getGpuOccupant(id, gpuIdx);
+                        document.getElementById('gpu-reservation-container').style.display = 'block';
+                        setReservationDefaults();
+                        renderSelectedReservations();
                     } else {
-                        document.getElementById('chart-node-title').innerHTML = `${titleHtml} Overview`;
                         document.getElementById('chart-back-link').style.display = 'none';
                         document.getElementById('compare-toggle-container').style.display = 'flex';
                         document.getElementById('gpu-occupancy-container').style.display = 'none';
+                        document.getElementById('gpu-reservation-container').style.display = 'none';
                     }
-
-                    let hostHtml = `Host: ${display.hostname} <span style="opacity:0.6;margin-left:8px;">Original: ${display.originalName}</span>`;
-                    if (display.provider) hostHtml += ` <span style="opacity:0.8;margin-left:8px;color:var(--primary)">Provider: ${display.provider}</span>`;
-                    if (display.note) hostHtml += `<div style="opacity:0.6;margin-top:4px;font-style:italic">Note: ${display.note}</div>`;
-
-                    document.getElementById('chart-node-host').innerHTML = hostHtml;
                     requestAnimationFrame(() => requestAnimationFrame(() => fetchHistory(id)));
                 }
                 renderNodes();
             }
         }
 
-        function saveGpuOccupancy() {
+        async function saveGpuOccupancy() {
             if (!selectedNodeId || selectedGpuIndex === null) return;
             const occupant = document.getElementById('gpu-occupant-input').value.trim();
-            if (!gpuOccupancy[selectedNodeId]) {
-                gpuOccupancy[selectedNodeId] = {};
+            const nodeId = selectedNodeId;
+            const gpuIdx = selectedGpuIndex;
+            try {
+                const res = await adminFetch(`/api/meta/occupancy/${encodeURIComponent(nodeId)}/${encodeURIComponent(gpuIdx)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ occupant })
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            } catch (e) {
+                alert(t('alerts.saveFailed') + e.message);
+                return;
             }
-            gpuOccupancy[selectedNodeId][selectedGpuIndex] = occupant;
-            localStorage.setItem('gpu_hot_gpu_occupancy', JSON.stringify(gpuOccupancy));
+            // 先更新本地状态，让界面立即响应；下一次 /api/nodes 刷新会以服务端为准。
+            if (globalNodes[nodeId]) {
+                if (!globalNodes[nodeId].gpu_occupancy) globalNodes[nodeId].gpu_occupancy = {};
+                if (occupant) {
+                    globalNodes[nodeId].gpu_occupancy[gpuIdx] = occupant;
+                } else {
+                    delete globalNodes[nodeId].gpu_occupancy[gpuIdx];
+                }
+            }
             renderNodes();
         }
 
@@ -1295,46 +2144,39 @@
             document.getElementById('edit-modal-backdrop').classList.remove('active');
         }
 
-        function saveNodeAlias() {
+        async function saveNodeAlias() {
             if (!currentEditingNodeId) return;
             const id = currentEditingNodeId;
 
-            const newDisplayName = document.getElementById('edit-displayName').value;
-            const newProvider = document.getElementById('edit-provider').value;
-            const newProviderIcon = document.getElementById('edit-providerIcon').value;
-            const newNote = document.getElementById('edit-note').value;
-
-            nodeAliases[id] = {
-                displayName: newDisplayName.trim() || id,
-                provider: newProvider.trim(),
-                providerIcon: newProviderIcon.trim(),
-                note: newNote.trim()
+            const aliasPayload = {
+                displayName: document.getElementById('edit-displayName').value.trim(),
+                provider: document.getElementById('edit-provider').value.trim(),
+                providerIcon: document.getElementById('edit-providerIcon').value.trim(),
+                note: document.getElementById('edit-note').value.trim()
             };
-            localStorage.setItem('gpu_hot_node_aliases', JSON.stringify(nodeAliases));
+
+            try {
+                const res = await adminFetch(`/api/meta/alias/${encodeURIComponent(id)}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(aliasPayload)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            } catch (e) {
+                alert(t('alerts.saveFailed') + e.message);
+                return;
+            }
+
+            // 先更新本地状态，让界面立即响应；下一次 /api/nodes 刷新会确认服务端结果。
+            if (globalNodes[id]) {
+                globalNodes[id].alias = { ...aliasPayload };
+            }
 
             closeEditNodeModal();
 
-            // Sync titles if details panel open
+            // 如果右侧详情面板正打开，同步刷新标题和主机信息。
             if (selectedNodeId === id && globalNodes[id]) {
-                const info = globalNodes[id];
-                const updatedDisplay = getNodeDisplayInfo(id, info);
-
-                let titleHtml = updatedDisplay.displayName;
-                if (updatedDisplay.providerIcon) {
-                    titleHtml = `<img src="${updatedDisplay.providerIcon}" class="provider-icon-large" onerror="this.style.display='none'" />` + titleHtml;
-                }
-
-                if (selectedGpuIndex !== null) {
-                    document.getElementById('chart-node-title').innerHTML = `${titleHtml} / <span style="color:var(--primary)">GPU ${selectedGpuIndex}</span>`;
-                } else {
-                    document.getElementById('chart-node-title').innerHTML = `${titleHtml} Overview`;
-                }
-
-                let hostHtml = `Host: ${updatedDisplay.hostname} <span style="opacity:0.6;margin-left:8px;">Original: ${updatedDisplay.originalName}</span>`;
-                if (updatedDisplay.provider) hostHtml += ` <span style="opacity:0.8;margin-left:8px;color:var(--primary)">Provider: ${updatedDisplay.provider}</span>`;
-                if (updatedDisplay.note) hostHtml += `<div style="opacity:0.6;margin-top:4px;font-style:italic">Note: ${updatedDisplay.note}</div>`;
-
-                document.getElementById('chart-node-host').innerHTML = hostHtml;
+                updateDetailText(id, selectedGpuIndex);
             }
 
             renderNodes();
@@ -1348,8 +2190,8 @@
             const display = getNodeDisplayInfo(id, info);
 
             document.getElementById('delete-node-display').innerText = display.displayName;
-            document.getElementById('delete-node-info').innerText = `ID: ${id} | Host: ${info.hostname}`;
-            document.getElementById('delete-token').value = '';
+            document.getElementById('delete-node-info').innerText = `ID: ${id} | ${t('detail.host')}: ${info.hostname}`;
+            document.getElementById('delete-token').value = getStoredAdminToken();
 
             document.getElementById('delete-modal-backdrop').classList.add('active');
         }
@@ -1364,26 +2206,37 @@
             const nodeId = currentDeletingNodeId;
             const token = document.getElementById('delete-token').value.trim();
             if (!token) {
-                alert("Please enter Authorization Token");
+                alert(t('alerts.enterAdminToken'));
                 return;
             }
+            setStoredAdminToken(token);
 
             try {
                 const res = await fetch(`/api/nodes/${nodeId}`, {
                     method: 'DELETE',
-                    headers: { 'Authorization': `Bearer ${token}` }
+                    headers: { 'X-GPU-Hub-Admin-Token': token }
                 });
                 if (res.ok) {
                     if (selectedNodeId === nodeId) closeDetails();
                     closeDeleteModal();
                     fetchNodes();
                 } else {
-                    alert("Failed: " + ((await res.json()).detail || "Unknown error"));
+                    alert(t('alerts.failed') + ((await res.json()).detail || t('alerts.unknownError')));
                 }
-            } catch (e) { alert("Error: " + e.message); }
+            } catch (e) { alert(t('alerts.error') + e.message); }
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            applyTranslations();
+
+            document.getElementById('admin-token-modal-backdrop').addEventListener('click', function (e) {
+                if (e.target === this) cancelAdminTokenModal();
+            });
+
+            document.getElementById('admin-token-input').addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') confirmAdminTokenModal();
+            });
+
             document.getElementById('edit-modal-backdrop').addEventListener('click', function (e) {
                 if (e.target === this) closeEditNodeModal();
             });
@@ -1395,7 +2248,9 @@
 
         document.addEventListener('keydown', function (event) {
             if (event.key === "Escape") {
-                if (document.getElementById('edit-modal-backdrop').classList.contains('active')) {
+                if (document.getElementById('admin-token-modal-backdrop').classList.contains('active')) {
+                    cancelAdminTokenModal();
+                } else if (document.getElementById('edit-modal-backdrop').classList.contains('active')) {
                     closeEditNodeModal();
                 } else if (document.getElementById('delete-modal-backdrop').classList.contains('active')) {
                     closeDeleteModal();
@@ -1424,7 +2279,7 @@
             });
             const avg = sum / data.length;
             const cur = data[data.length - 1];
-            return `Cur: ${cur.toFixed(1)} | Min: ${min.toFixed(1)} | Max: ${max.toFixed(1)} | Avg: ${avg.toFixed(1)}${suffix}`;
+            return `${t('charts.cur')}: ${cur.toFixed(1)} | ${t('charts.min')}: ${min.toFixed(1)} | ${t('charts.max')}: ${max.toFixed(1)} | ${t('charts.avg')}: ${avg.toFixed(1)}${suffix}`;
         }
 
         function updateCharts(history) {
@@ -1456,7 +2311,7 @@
             document.getElementById('stat-power-text').innerText = '';
 
             if (selectedGpuIndex !== null && history[selectedGpuIndex]) {
-                // Single GPU Detail
+                // 单张 GPU 详情。
                 const key = selectedGpuIndex;
                 const data = history[key];
 
@@ -1470,10 +2325,10 @@
                 document.getElementById('stat-temp-text').innerText = calcStatsText(arrT, '°C');
                 document.getElementById('stat-power-text').innerText = calcStatsText(arrP, 'W');
 
-                dsUtil.push({ label: `Utilization`, data: arrU, borderColor: CHART_COLORS.util, backgroundColor: 'rgba(96, 165, 250, 0.1)', fill: true });
-                dsMem.push({ label: `Memory`, data: arrM, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true });
-                dsTemp.push({ label: `Temperature`, data: arrT, borderColor: CHART_COLORS.temp, backgroundColor: 'rgba(251, 191, 36, 0.1)', fill: true });
-                dsPower.push({ label: `Power`, data: arrP, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true });
+                dsUtil.push({ label: t('metrics.utilization'), data: arrU, borderColor: CHART_COLORS.util, backgroundColor: 'rgba(96, 165, 250, 0.1)', fill: true });
+                dsMem.push({ label: t('metrics.memory'), data: arrM, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true });
+                dsTemp.push({ label: t('metrics.temperature'), data: arrT, borderColor: CHART_COLORS.temp, backgroundColor: 'rgba(251, 191, 36, 0.1)', fill: true });
+                dsPower.push({ label: t('metrics.power'), data: arrP, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true });
 
                 createOrUpdateChart('chartUtil', 'util', timeLabels, dsUtil, false);
                 createOrUpdateChart('chartMem', 'mem', timeLabels, dsMem, false, { tight: true });
@@ -1481,7 +2336,7 @@
                 createOrUpdateChart('chartPower', 'power', timeLabels, dsPower, false, { tight: true });
 
             } else if (compareAll) {
-                // Compare All Mode
+                // 多 GPU 对比模式。
                 gpuKeys.forEach((key, i) => {
                     const color = chartColors[i % chartColors.length];
                     const data = history[key];
@@ -1496,7 +2351,7 @@
                 createOrUpdateChart('chartPower', 'power', timeLabels, dsPower, true);
 
             } else {
-                // Overview Mode
+                // 节点概览模式。
                 const arrU_avg = [], arrU_max = [];
                 const arrM_pct = [];
                 const arrT_avg = [], arrT_max = [];
@@ -1525,19 +2380,19 @@
                     }
                 }
 
-                document.getElementById('stat-util-text').innerText = calcStatsText(arrU_avg, '% (Cluster Avg)');
-                document.getElementById('stat-mem-text').innerText = calcStatsText(arrM_pct, '% (Cluster Memory)');
-                document.getElementById('stat-power-text').innerText = calcStatsText(arrP_tot, 'W (Total)');
+                document.getElementById('stat-util-text').innerText = calcStatsText(arrU_avg, `% (${t('charts.clusterAvg')})`);
+                document.getElementById('stat-mem-text').innerText = calcStatsText(arrM_pct, `% (${t('charts.clusterMemory')})`);
+                document.getElementById('stat-power-text').innerText = calcStatsText(arrP_tot, `W (${t('charts.total')})`);
 
-                dsUtil.push({ label: `Avg Util`, data: arrU_avg, borderColor: CHART_COLORS.util, borderDash: [4, 4], borderWidth: 1.5 });
-                dsUtil.push({ label: `Max Util`, data: arrU_max, borderColor: '#3B82F6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, borderWidth: 1.5 });
+                dsUtil.push({ label: `${t('charts.avg')} ${t('metrics.utilization')}`, data: arrU_avg, borderColor: CHART_COLORS.util, borderDash: [4, 4], borderWidth: 1.5 });
+                dsUtil.push({ label: `${t('charts.max')} ${t('metrics.utilization')}`, data: arrU_max, borderColor: '#3B82F6', backgroundColor: 'rgba(59, 130, 246, 0.1)', fill: true, borderWidth: 1.5 });
 
-                dsMem.push({ label: `Avg Memory %`, data: arrM_pct, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true, borderWidth: 1.5 });
+                dsMem.push({ label: `${t('charts.avg')} ${t('metrics.memory')} %`, data: arrM_pct, borderColor: CHART_COLORS.mem, backgroundColor: 'rgba(167, 139, 250, 0.1)', fill: true, borderWidth: 1.5 });
 
-                dsTemp.push({ label: `Avg Temp`, data: arrT_avg, borderColor: CHART_COLORS.temp, borderDash: [4, 4], borderWidth: 1.5 });
-                dsTemp.push({ label: `Max Temp`, data: arrT_max, borderColor: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, borderWidth: 1.5 });
+                dsTemp.push({ label: `${t('charts.avg')} ${t('metrics.temperature')}`, data: arrT_avg, borderColor: CHART_COLORS.temp, borderDash: [4, 4], borderWidth: 1.5 });
+                dsTemp.push({ label: `${t('charts.max')} ${t('metrics.temperature')}`, data: arrT_max, borderColor: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', fill: true, borderWidth: 1.5 });
 
-                dsPower.push({ label: `Total Power`, data: arrP_tot, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, borderWidth: 1.5 });
+                dsPower.push({ label: `${t('charts.total')} ${t('metrics.power')}`, data: arrP_tot, borderColor: CHART_COLORS.power, backgroundColor: 'rgba(52, 211, 153, 0.1)', fill: true, borderWidth: 1.5 });
 
                 createOrUpdateChart('chartUtil', 'util', timeLabels, dsUtil, true);
                 createOrUpdateChart('chartMem', 'mem', timeLabels, dsMem, true);
@@ -1585,70 +2440,135 @@
             }
         }
 
-        fetchNodes();
-        setInterval(fetchNodes, 10000); // 10s auto refresh
+        async function migrateLocalMetaOnce() {
+            const FLAG_KEY = 'gpu_hot_meta_migrated_v1';
+            if (localStorage.getItem(FLAG_KEY)) return;
+            let aliases = null, occupancy = null;
+            try { aliases = JSON.parse(localStorage.getItem('gpu_hot_node_aliases') || 'null'); } catch (e) {}
+            try { occupancy = JSON.parse(localStorage.getItem('gpu_hot_gpu_occupancy') || 'null'); } catch (e) {}
+            const hasAliases = aliases && typeof aliases === 'object' && Object.keys(aliases).length > 0;
+            const hasOccupancy = occupancy && typeof occupancy === 'object' && Object.keys(occupancy).length > 0;
+            if (!hasAliases && !hasOccupancy) {
+                localStorage.setItem(FLAG_KEY, '1');
+                return;
+            }
+            const adminToken = getStoredAdminToken();
+            if (!adminToken) return;
+            try {
+                const res = await fetch('/api/meta/migrate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-GPU-Hub-Admin-Token': adminToken
+                    },
+                    body: JSON.stringify({ aliases: aliases || {}, occupancy: occupancy || {} })
+                });
+                if (res.status === 401) setStoredAdminToken('');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const result = await res.json();
+                console.log(`Migrated ${result.added_aliases} aliases, ${result.added_occupancy} occupancy entries from localStorage.`);
+                localStorage.removeItem('gpu_hot_node_aliases');
+                localStorage.removeItem('gpu_hot_gpu_occupancy');
+                localStorage.setItem(FLAG_KEY, '1');
+            } catch (e) {
+                console.warn('Meta migration failed, will retry next load:', e);
+            }
+        }
+
+        (async () => {
+            await migrateLocalMetaOnce();
+            fetchNodes();
+            setInterval(fetchNodes, 10000); // 10s auto refresh
+        })();
     </script>
 
-    <!-- Edit Node Modal -->
+    <!-- 管理员 Token 弹窗 -->
+    <div class="modal-backdrop" id="admin-token-modal-backdrop">
+        <div class="modal token-modal">
+            <div class="modal-header">
+                <h3 class="modal-title" data-i18n="adminToken.title">管理员验证</h3>
+                <button class="btn-close" onclick="cancelAdminTokenModal()" data-i18n-title="detail.close" title="关闭">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="token-hero">
+                    <div class="token-icon">KEY</div>
+                    <div class="token-copy" data-i18n="adminToken.description">
+                        这个操作会修改中心节点数据，请输入管理员 token。
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="admin-token-input" data-i18n="adminToken.label">管理员 Token</label>
+                    <input type="password" id="admin-token-input" data-i18n-placeholder="adminToken.placeholder" placeholder="输入管理员 token">
+                    <div class="token-error" id="admin-token-error"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="cancelAdminTokenModal()" data-i18n="actions.cancel">取消</button>
+                <button class="btn btn-primary" onclick="confirmAdminTokenModal()" data-i18n="adminToken.confirm">继续</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑节点弹窗 -->
     <div class="modal-backdrop" id="edit-modal-backdrop">
         <div class="modal">
             <div class="modal-header">
-                <h3 class="modal-title">Edit Node Display Info</h3>
-                <button class="btn-close" onclick="closeEditNodeModal()">×</button>
+                <h3 class="modal-title" data-i18n="modal.editTitle">编辑节点显示信息</h3>
+                <button class="btn-close" onclick="closeEditNodeModal()" data-i18n-title="detail.close" title="关闭">×</button>
             </div>
             <div class="modal-body">
-                <div class="modal-info-text">Editing Node ID: <span id="edit-node-id"
+                <div class="modal-info-text"><span data-i18n="modal.editingNode">正在编辑节点 ID：</span><span id="edit-node-id"
                         style="font-family: monospace; color: var(--primary);"></span></div>
 
                 <div class="form-group">
-                    <label for="edit-displayName">Display Name</label>
+                    <label for="edit-displayName" data-i18n="modal.displayName">显示名称</label>
                     <input type="text" id="edit-displayName" placeholder="e.g. A100-AIR-1">
                 </div>
 
                 <div class="form-group">
-                    <label for="edit-provider">Provider</label>
+                    <label for="edit-provider" data-i18n="modal.provider">服务商</label>
                     <input type="text" id="edit-provider" placeholder="e.g. AIR">
                 </div>
 
                 <div class="form-group">
-                    <label for="edit-providerIcon">Provider Icon URL</label>
+                    <label for="edit-providerIcon" data-i18n="modal.providerIcon">服务商图标 URL</label>
                     <input type="text" id="edit-providerIcon"
                         placeholder="e.g. /static/providers/air.png or http://...">
                 </div>
 
                 <div class="form-group">
-                    <label for="edit-note">Note</label>
+                    <label for="edit-note" data-i18n="modal.note">备注</label>
                     <input type="text" id="edit-note" placeholder="e.g. A100 8卡机器">
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeEditNodeModal()">Cancel</button>
-                <button class="btn btn-primary" onclick="saveNodeAlias()">Save</button>
+                <button class="btn btn-secondary" onclick="closeEditNodeModal()" data-i18n="actions.cancel">取消</button>
+                <button class="btn btn-primary" onclick="saveNodeAlias()" data-i18n="actions.save">保存</button>
             </div>
         </div>
     </div>
 
-    <!-- Delete Node Modal -->
+    <!-- 删除节点弹窗 -->
     <div class="modal-backdrop" id="delete-modal-backdrop">
         <div class="modal">
             <div class="modal-header">
-                <h3 class="modal-title" style="color: var(--danger);">Delete Node</h3>
-                <button class="btn-close" onclick="closeDeleteModal()">×</button>
+                <h3 class="modal-title" style="color: var(--danger);" data-i18n="modal.deleteTitle">删除节点</h3>
+                <button class="btn-close" onclick="closeDeleteModal()" data-i18n-title="detail.close" title="关闭">×</button>
             </div>
             <div class="modal-body">
-                <div style="margin-bottom: 0.5rem;">Are you sure you want to remove this node from the dashboard?</div>
+                <div style="margin-bottom: 0.5rem;" data-i18n="modal.deleteConfirm">确定要从看板中移除这个节点吗？</div>
                 <div style="font-size: 1.1rem; font-weight: 600; color: var(--text-main);" id="delete-node-display">
                 </div>
                 <div class="modal-info-text" id="delete-node-info"></div>
 
                 <div class="form-group" style="margin-top: 1rem;">
-                    <label for="delete-token">Authorization Token (Required)</label>
-                    <input type="password" id="delete-token" placeholder="Enter delete token">
+                    <label for="delete-token" data-i18n="modal.adminToken">管理员 Token（必填）</label>
+                    <input type="password" id="delete-token" data-i18n-placeholder="modal.adminTokenPlaceholder" placeholder="输入管理员 token">
                 </div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
-                <button class="btn btn-danger" onclick="confirmDeleteNode()">Delete Node</button>
+                <button class="btn btn-secondary" onclick="closeDeleteModal()" data-i18n="actions.cancel">取消</button>
+                <button class="btn btn-danger" onclick="confirmDeleteNode()" data-i18n="actions.deleteNode">删除节点</button>
             </div>
         </div>
     </div>

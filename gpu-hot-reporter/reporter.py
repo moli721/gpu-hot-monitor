@@ -18,10 +18,10 @@ import urllib.request
 
 DEFAULT_CONFIG_PATH = Path(__file__).with_name("reporter.ini")
 DEFAULT_GPU_HOT_HOST = "127.0.0.1"
-DEFAULT_GPU_HOT_PORT = "1314"
+DEFAULT_GPU_HOT_PORT = "1312"
 DEFAULT_GPU_HOT_PATH = "/api/gpu-data"
 DEFAULT_CENTER_HOST = "127.0.0.1"
-DEFAULT_CENTER_PORT = "8080"
+DEFAULT_CENTER_PORT = "18081"
 DEFAULT_CENTER_PATH = "/api/ingest"
 DEFAULT_TOKEN = "change-me"
 DEFAULT_INTERVAL_SECONDS = 10
@@ -38,8 +38,28 @@ def env_int(name: str, default: int) -> int:
         raise SystemExit(f"{name} must be an integer, got {value!r}")
 
 
+def env_first(*names: str, default: str = "") -> str:
+    for name in names:
+        value = os.getenv(name)
+        if value:
+            return value
+    return default
+
+
+def normalize_center_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url:
+        raise SystemExit("GPU_HOT_CENTER_URL or [center] url/host is required")
+    url = url.rstrip("/")
+    if url.endswith("/api/ingest"):
+        return url
+    if url.endswith("/api"):
+        return f"{url}/ingest"
+    return f"{url}/api/ingest"
+
+
 def utc_now_iso() -> str:
-    return dt.datetime.now(dt.UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def read_config(path: str) -> configparser.ConfigParser:
@@ -95,7 +115,9 @@ def build_url(
 
 def load_defaults(config_path: str) -> dict[str, str | int]:
     config = read_config(config_path)
-    token = config_value(config, "center", "token", config_value(config, "reporter", "token", DEFAULT_TOKEN))
+    token = config_value(config, "center", "ingest_token", "")
+    if not token:
+        token = config_value(config, "center", "token", config_value(config, "reporter", "token", DEFAULT_TOKEN))
     return {
         "node_id": config_value(config, "reporter", "node_id", socket.gethostname()),
         "gpu_hot_url": build_url(
@@ -106,13 +128,15 @@ def load_defaults(config_path: str) -> dict[str, str | int]:
             default_port=DEFAULT_GPU_HOT_PORT,
             default_path=DEFAULT_GPU_HOT_PATH,
         ),
-        "center_url": build_url(
-            config,
-            "center",
-            default_scheme="http",
-            default_host=DEFAULT_CENTER_HOST,
-            default_port=DEFAULT_CENTER_PORT,
-            default_path=DEFAULT_CENTER_PATH,
+        "center_url": normalize_center_url(
+            build_url(
+                config,
+                "center",
+                default_scheme="http",
+                default_host=DEFAULT_CENTER_HOST,
+                default_port=DEFAULT_CENTER_PORT,
+                default_path=DEFAULT_CENTER_PATH,
+            )
         ),
         "token": token,
         "interval": config_int(config, "reporter", "interval_seconds", DEFAULT_INTERVAL_SECONDS),
@@ -160,8 +184,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--once", action="store_true", help="send one report and exit")
     parser.add_argument("--node-id", default=os.getenv("GPU_HOT_NODE_ID", str(defaults["node_id"])))
     parser.add_argument("--gpu-hot-url", default=os.getenv("GPU_HOT_URL", str(defaults["gpu_hot_url"])))
-    parser.add_argument("--center-url", default=os.getenv("GPU_HOT_CENTER_URL", str(defaults["center_url"])))
-    parser.add_argument("--token", default=os.getenv("GPU_HOT_TOKEN", str(defaults["token"])))
+    parser.add_argument(
+        "--center-url",
+        default=os.getenv("GPU_HOT_CENTER_URL", str(defaults["center_url"])),
+        help="central service URL; accepts either the base URL or /api/ingest endpoint",
+    )
+    parser.add_argument(
+        "--token",
+        default=env_first("GPU_HOT_INGEST_TOKEN", "GPU_HOT_TOKEN", default=str(defaults["token"])),
+        help="shared reporter ingest token",
+    )
     parser.add_argument(
         "--interval",
         type=int,
@@ -174,7 +206,12 @@ def parse_args() -> argparse.Namespace:
         default=env_int("GPU_HOT_REPORT_TIMEOUT", int(defaults["timeout"])),
         help="HTTP timeout seconds",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    args.center_url = normalize_center_url(args.center_url)
+    args.token = (args.token or "").strip()
+    if not args.token:
+        raise SystemExit("GPU_HOT_INGEST_TOKEN, [center] ingest_token, or --token is required")
+    return args
 
 
 def report_once(args: argparse.Namespace) -> None:

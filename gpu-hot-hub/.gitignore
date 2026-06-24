@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+
+*.log
+meta.json
+__pycache__/
+*.py[cod]
+.venv/
+.playwright-mcp/
+.pytest_cache/
+.agents/
+.codex/
+gpu-hot-hub/

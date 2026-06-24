@@ -18,6 +18,7 @@ gpu-hot-hub/gpu-hot-hub/
 # Logs and runtime output
 *.log
 logs/
+gpu-hot-hub/meta.json
 
 # Local configuration and secrets
 .env

@@ -120,13 +120,14 @@ def _load_meta() -> Dict[str, Any]:
             with META_PATH.open("r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
+                    data.setdefault("nodes", {})
                     data.setdefault("aliases", {})
                     data.setdefault("occupancy", {})
                     data.setdefault("reservations", {})
                     return data
         except (OSError, json.JSONDecodeError):
             pass
-    return {"aliases": {}, "occupancy": {}, "reservations": {}}
+    return {"nodes": {}, "aliases": {}, "occupancy": {}, "reservations": {}}
 
 def _save_meta(data: Dict[str, Any]) -> None:
     tmp = tempfile.NamedTemporaryFile(
@@ -147,6 +148,9 @@ def _save_meta(data: Dict[str, Any]) -> None:
         raise
 
 meta_storage: Dict[str, Any] = _load_meta()
+
+# Realtime node samples live in memory; latest node snapshots persist in meta_storage["nodes"].
+nodes_storage: Dict[str, Dict[str, Any]] = {}
 
 # 内存中的实时节点和历史采样数据；重启后由 reporter 重新上报填充。
 nodes_storage: Dict[str, Dict[str, Any]] = {}
@@ -298,12 +302,16 @@ def ingest_data(payload: GPUDataPayload, authorization: Optional[str] = Header(N
     _ensure_node_capacity(node_id)
     reported_at = sanitized["reported_at"]
     
-    nodes_storage[node_id] = {
+    node_snapshot = {
         "hostname": sanitized["hostname"],
         "last_seen": now,
         "reported_at": reported_at,
         "data": sanitized["data"]
     }
+    nodes_storage[node_id] = node_snapshot
+    with _meta_lock:
+        meta_storage.setdefault("nodes", {})[node_id] = node_snapshot
+        _save_meta(meta_storage)
     
     if node_id not in history_storage:
         history_storage[node_id] = {}
@@ -333,11 +341,16 @@ def get_nodes():
     now = time.time()
     result = {}
     with _meta_lock:
+        nodes_snapshot = copy.deepcopy(meta_storage.get("nodes", {}))
         aliases_snapshot = copy.deepcopy(meta_storage.get("aliases", {}))
         occupancy_snapshot = copy.deepcopy(meta_storage.get("occupancy", {}))
         reservations_snapshot = copy.deepcopy(meta_storage.get("reservations", {}))
-    for node_id, info in nodes_storage.items():
-        stale = (now - info["last_seen"]) > STALE_THRESHOLD
+
+    combined_nodes = nodes_snapshot
+    combined_nodes.update(copy.deepcopy(nodes_storage))
+
+    for node_id, info in combined_nodes.items():
+        stale = node_id not in nodes_storage or (now - info["last_seen"]) > STALE_THRESHOLD
         node_info = copy.deepcopy(info)
         node_info["status"] = "offline" if stale else "online"
         node_info["alias"] = aliases_snapshot.get(node_id, {})
@@ -355,13 +368,16 @@ def get_nodes():
 @app.delete("/api/nodes/{node_id}")
 def delete_node(node_id: str, _ = Depends(verify_admin_token)):
     node_id = _validate_id(node_id, "node_id")
-    if node_id not in nodes_storage:
+    if node_id not in nodes_storage and node_id not in meta_storage.get("nodes", {}):
         raise HTTPException(status_code=404, detail="Node not found")
-    del nodes_storage[node_id]
+    nodes_storage.pop(node_id, None)
     if node_id in history_storage:
         del history_storage[node_id]
     with _meta_lock:
         changed = False
+        if node_id in meta_storage.get("nodes", {}):
+            del meta_storage["nodes"][node_id]
+            changed = True
         if node_id in meta_storage.get("aliases", {}):
             del meta_storage["aliases"][node_id]
             changed = True
@@ -389,6 +405,16 @@ class ReservationPayload(BaseModel):
     purpose: Optional[str] = ""
     start: str
     end: str
+
+class ReservationBatchPayload(ReservationPayload):
+    gpu_indices: List[str]
+
+class ReservationDeleteItemPayload(BaseModel):
+    gpu_idx: str
+    reservation_id: str
+
+class ReservationBatchDeletePayload(BaseModel):
+    items: List[ReservationDeleteItemPayload]
 
 class MetaMigratePayload(BaseModel):
     aliases: Optional[Dict[str, Dict[str, Any]]] = None
@@ -437,6 +463,128 @@ def put_occupancy(node_id: str, gpu_idx: str, payload: OccupancyPayload, _ = Dep
         _save_meta(meta_storage)
     return {"ok": True, "node_id": node_id, "gpu_idx": gpu_idx, "occupant": occupant}
 
+
+def _clean_gpu_indices(gpu_indices: List[str]) -> List[str]:
+    result: List[str] = []
+    seen = set()
+    for raw_idx in gpu_indices or []:
+        gpu_idx = _validate_id(str(raw_idx), "gpu_idx", max_len=32)
+        if gpu_idx not in seen:
+            seen.add(gpu_idx)
+            result.append(gpu_idx)
+    if not result:
+        raise HTTPException(status_code=400, detail="gpu_indices is required")
+    return result
+
+
+def _create_reservations_locked(
+    node_id: str,
+    gpu_indices: List[str],
+    cleaned: Dict[str, Any],
+    start_at: datetime,
+    end_at: datetime,
+) -> Dict[str, Dict[str, Any]]:
+    reservations_root = meta_storage.setdefault("reservations", {})
+    node_reservations = reservations_root.setdefault(node_id, {})
+
+    for gpu_idx in gpu_indices:
+        gpu_reservations = node_reservations.setdefault(gpu_idx, [])
+        conflict = _find_reservation_conflict(gpu_reservations, start_at, end_at)
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": "reservation overlaps an existing reservation",
+                    "gpu_idx": gpu_idx,
+                    "reservation_id": conflict.get("id"),
+                },
+            )
+
+    created: Dict[str, Dict[str, Any]] = {}
+    for gpu_idx in gpu_indices:
+        reservation = {
+            "id": secrets.token_urlsafe(8),
+            **cleaned,
+            "created_at": datetime.utcnow().isoformat() + "Z",
+        }
+        gpu_reservations = node_reservations.setdefault(gpu_idx, [])
+        gpu_reservations.append(reservation)
+        gpu_reservations.sort(key=lambda item: item.get("start", ""))
+        created[gpu_idx] = reservation
+    return created
+
+
+@app.post("/api/meta/reservations/{node_id}/batch")
+def create_batch_reservation(node_id: str, payload: ReservationBatchPayload, _ = Depends(verify_admin_token)):
+    node_id = _validate_id(node_id, "node_id")
+    gpu_indices = _clean_gpu_indices(payload.gpu_indices)
+    cleaned = _clean_reservation_payload(payload)
+    start_at = _parse_reservation_time(cleaned["start"], "start")
+    end_at = _parse_reservation_time(cleaned["end"], "end")
+    with _meta_lock:
+        reservations = _create_reservations_locked(node_id, gpu_indices, cleaned, start_at, end_at)
+        _save_meta(meta_storage)
+    return {
+        "ok": True,
+        "node_id": node_id,
+        "gpu_indices": gpu_indices,
+        "reservations": reservations,
+    }
+
+
+@app.post("/api/meta/reservations/{node_id}/batch-delete")
+def delete_batch_reservations(node_id: str, payload: ReservationBatchDeletePayload, _ = Depends(verify_admin_token)):
+    node_id = _validate_id(node_id, "node_id")
+    items = payload.items or []
+    if not items:
+        raise HTTPException(status_code=400, detail="items is required")
+
+    cleaned_items = []
+    seen = set()
+    for item in items:
+        gpu_idx = _validate_id(item.gpu_idx, "gpu_idx", max_len=32)
+        reservation_id = _validate_id(item.reservation_id, "reservation_id", max_len=64)
+        key = (gpu_idx, reservation_id)
+        if key not in seen:
+            seen.add(key)
+            cleaned_items.append({"gpu_idx": gpu_idx, "reservation_id": reservation_id})
+
+    with _meta_lock:
+        reservations_root = meta_storage.setdefault("reservations", {})
+        node_reservations = reservations_root.get(node_id, {})
+
+        for item in cleaned_items:
+            gpu_reservations = node_reservations.get(item["gpu_idx"], [])
+            if not any(reservation.get("id") == item["reservation_id"] for reservation in gpu_reservations):
+                raise HTTPException(
+                    status_code=404,
+                    detail={
+                        "message": "Reservation not found",
+                        "gpu_idx": item["gpu_idx"],
+                        "reservation_id": item["reservation_id"],
+                    },
+                )
+
+        for item in cleaned_items:
+            gpu_idx = item["gpu_idx"]
+            reservation_id = item["reservation_id"]
+            next_reservations = [
+                reservation
+                for reservation in node_reservations.get(gpu_idx, [])
+                if reservation.get("id") != reservation_id
+            ]
+            if next_reservations:
+                node_reservations[gpu_idx] = next_reservations
+            else:
+                node_reservations.pop(gpu_idx, None)
+
+        if not node_reservations:
+            reservations_root.pop(node_id, None)
+        _save_meta(meta_storage)
+
+    return {"ok": True, "node_id": node_id, "deleted": cleaned_items, "deleted_count": len(cleaned_items)}
+
+
 @app.post("/api/meta/reservations/{node_id}/{gpu_idx}")
 def create_reservation(node_id: str, gpu_idx: str, payload: ReservationPayload, _ = Depends(verify_admin_token)):
     node_id = _validate_id(node_id, "node_id")
@@ -445,19 +593,7 @@ def create_reservation(node_id: str, gpu_idx: str, payload: ReservationPayload, 
     start_at = _parse_reservation_time(cleaned["start"], "start")
     end_at = _parse_reservation_time(cleaned["end"], "end")
     with _meta_lock:
-        reservations_root = meta_storage.setdefault("reservations", {})
-        node_reservations = reservations_root.setdefault(node_id, {})
-        gpu_reservations = node_reservations.setdefault(gpu_idx, [])
-        conflict = _find_reservation_conflict(gpu_reservations, start_at, end_at)
-        if conflict:
-            raise HTTPException(status_code=409, detail="reservation overlaps an existing reservation")
-        reservation = {
-            "id": secrets.token_urlsafe(8),
-            **cleaned,
-            "created_at": datetime.utcnow().isoformat() + "Z",
-        }
-        gpu_reservations.append(reservation)
-        gpu_reservations.sort(key=lambda item: item.get("start", ""))
+        reservation = _create_reservations_locked(node_id, [gpu_idx], cleaned, start_at, end_at)[gpu_idx]
         _save_meta(meta_storage)
     return {"ok": True, "node_id": node_id, "gpu_idx": gpu_idx, "reservation": reservation}
 

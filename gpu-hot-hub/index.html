@@ -876,6 +876,40 @@
             grid-column: 1 / -1;
         }
 
+        .reservation-targets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .reservation-target {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            min-height: 1.8rem;
+            padding: 0.25rem 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            background: rgba(11, 15, 20, 0.35);
+            font-size: 0.72rem;
+            cursor: pointer;
+        }
+
+        .reservation-target input {
+            width: auto;
+            margin: 0;
+            accent-color: var(--primary);
+        }
+
+        .reservation-target.whole-node {
+            border-color: rgba(96, 165, 250, 0.45);
+            background: rgba(96, 165, 250, 0.12);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
         .reservation-field label {
             display: block;
             margin-bottom: 0.3rem;
@@ -913,9 +947,15 @@
             border-radius: 8px;
             padding: 0.55rem 0.65rem;
             display: grid;
-            grid-template-columns: 1fr auto;
+            grid-template-columns: auto 1fr auto;
             gap: 0.4rem;
             align-items: start;
+        }
+
+        .reservation-select {
+            width: auto;
+            margin-top: 0.2rem;
+            accent-color: var(--primary);
         }
 
         .reservation-item.current {
@@ -1145,6 +1185,7 @@
                             <span data-i18n="reservation.title">GPU 预约</span>
                             <span id="reservation-selected-label"></span>
                         </div>
+                        <div class="reservation-targets" id="reservation-targets"></div>
                         <div class="reservation-grid">
                             <div class="reservation-field">
                                 <label for="reservation-date" data-i18n="reservation.date">日期</label>
@@ -1169,6 +1210,7 @@
                         </div>
                         <div class="reservation-actions">
                             <button class="btn btn-primary" onclick="saveGpuReservation()" data-i18n="actions.reserve">预约</button>
+                            <button class="btn btn-danger" onclick="deleteSelectedReservations()" data-i18n="actions.deleteSelected">删除选中</button>
                             <div class="reservation-message" id="reservation-message"></div>
                         </div>
                         <div class="reservation-list" id="reservation-list"></div>
@@ -1287,12 +1329,18 @@
                 'reservation.required': '日期、时间和使用人必填。',
                 'reservation.endAfterStart': '结束时间必须晚于开始时间。',
                 'reservation.overlap': '这个时间段和已有预约冲突。',
+                'reservation.overlapGpu': 'GPU {gpu} 在这个时间段已有预约冲突。',
                 'reservation.saved': '已预约。',
                 'reservation.deleteConfirm': '删除这条预约？',
+                'reservation.deleteSelectedConfirm': '删除选中的 {count} 条预约？',
                 'reservation.deleteFailed': '删除失败：',
+                'reservation.noDeleteSelection': '请先选择要删除的预约。',
+                'reservation.deletedSelected': '已删除 {count} 条预约。',
+                'reservation.wholeNode': '整机',
                 'actions.save': '保存',
                 'actions.reserve': '预约',
                 'actions.delete': '删除',
+                'actions.deleteSelected': '删除选中',
                 'actions.cancel': '取消',
                 'actions.deleteNode': '删除节点',
                 'actions.editNode': '编辑节点别名',
@@ -1389,12 +1437,18 @@
                 'reservation.required': 'Date, time, and user are required.',
                 'reservation.endAfterStart': 'End time must be after start time.',
                 'reservation.overlap': 'This time overlaps an existing reservation.',
+                'reservation.overlapGpu': 'GPU {gpu} already has an overlapping reservation.',
                 'reservation.saved': 'Reserved.',
                 'reservation.deleteConfirm': 'Delete this reservation?',
+                'reservation.deleteSelectedConfirm': 'Delete {count} selected reservations?',
                 'reservation.deleteFailed': 'Delete failed: ',
+                'reservation.noDeleteSelection': 'Select reservations to delete first.',
+                'reservation.deletedSelected': 'Deleted {count} reservations.',
+                'reservation.wholeNode': 'Whole machine',
                 'actions.save': 'Save',
                 'actions.reserve': 'Reserve',
                 'actions.delete': 'Delete',
+                'actions.deleteSelected': 'Delete selected',
                 'actions.cancel': 'Cancel',
                 'actions.deleteNode': 'Delete Node',
                 'actions.editNode': 'Edit Node Alias',
@@ -1456,7 +1510,8 @@
             renderNodes();
             if (selectedNodeId && globalNodes[selectedNodeId]) {
                 updateDetailText(selectedNodeId, selectedGpuIndex);
-                if (selectedGpuIndex !== null) renderSelectedReservations();
+                renderReservationTargets();
+                renderSelectedReservations();
                 fetchHistory(selectedNodeId);
             }
         }
@@ -1583,6 +1638,64 @@
             return [...reservations].sort((a, b) => new Date(a.start) - new Date(b.start));
         }
 
+        function getNodeGpuKeys(id) {
+            const gpus = globalNodes[id]?.data?.gpus || {};
+            return Object.keys(gpus).sort((a, b) => Number(a) - Number(b));
+        }
+
+        function setReservationTargets(id, gpuIdx = null) {
+            const gpuKeys = getNodeGpuKeys(id);
+            selectedReservationGpuIndices = gpuIdx === null ? gpuKeys : [String(gpuIdx)];
+            renderReservationTargets();
+        }
+
+        function getSelectedReservationTargets() {
+            const checked = [...document.querySelectorAll('.reservation-target input:checked')]
+                .filter((input) => input.value !== '__whole_node__')
+                .map((input) => input.value);
+            selectedReservationGpuIndices = checked;
+            return checked;
+        }
+
+        function toggleReservationWholeNode(checked) {
+            const targetInputs = [...document.querySelectorAll('.reservation-target input[data-gpu-target="1"]')];
+            targetInputs.forEach((input) => { input.checked = checked; });
+            renderSelectedReservations();
+        }
+
+        function syncWholeNodeTarget() {
+            const wholeInput = document.getElementById('reservation-target-all');
+            const targetInputs = [...document.querySelectorAll('.reservation-target input[data-gpu-target="1"]')];
+            if (!wholeInput || !targetInputs.length) return;
+            wholeInput.checked = targetInputs.every((input) => input.checked);
+        }
+
+        function renderReservationTargets() {
+            const container = document.getElementById('reservation-targets');
+            if (!container || !selectedNodeId) return;
+            const gpuKeys = getNodeGpuKeys(selectedNodeId);
+            if (!gpuKeys.length) {
+                container.innerHTML = '';
+                selectedReservationGpuIndices = [];
+                return;
+            }
+            const selected = new Set(selectedReservationGpuIndices.map(String));
+            const allSelected = gpuKeys.every((idx) => selected.has(String(idx)));
+            const allTarget = `
+                <label class="reservation-target whole-node">
+                    <input id="reservation-target-all" type="checkbox" value="__whole_node__" ${allSelected ? 'checked' : ''} onchange="toggleReservationWholeNode(this.checked)">
+                    <span>${t('reservation.wholeNode')}</span>
+                </label>
+            `;
+            const gpuTargets = gpuKeys.map((idx) => `
+                <label class="reservation-target">
+                    <input type="checkbox" data-gpu-target="1" value="${escapeHtml(idx)}" ${selected.has(String(idx)) ? 'checked' : ''} onchange="syncWholeNodeTarget(); renderSelectedReservations()">
+                    <span>GPU ${escapeHtml(idx)}</span>
+                </label>
+            `).join('');
+            container.innerHTML = allTarget + gpuTargets;
+        }
+
         function formatDateInput(date) {
             const y = date.getFullYear();
             const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -1598,6 +1711,12 @@
             const date = new Date(value);
             if (Number.isNaN(date.getTime())) return '-';
             return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatReservationDate(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return '-';
+            return date.toLocaleDateString([], { year: 'numeric', month: '2-digit', day: '2-digit' });
         }
 
         function formatDay(value) {
@@ -1663,14 +1782,28 @@
         }
 
         function renderSelectedReservations() {
-            if (!selectedNodeId || selectedGpuIndex === null) return;
+            if (!selectedNodeId) return;
+            const targets = getSelectedReservationTargets();
+            syncWholeNodeTarget();
             const label = document.getElementById('reservation-selected-label');
-            label.textContent = `${selectedNodeId} / GPU ${selectedGpuIndex}`;
+            const gpuKeys = getNodeGpuKeys(selectedNodeId);
+            if (!targets.length) {
+                label.textContent = selectedNodeId;
+            } else if (gpuKeys.length && targets.length === gpuKeys.length) {
+                label.textContent = `${selectedNodeId} / ${t('reservation.wholeNode')}`;
+            } else if (targets.length === 1) {
+                label.textContent = `${selectedNodeId} / GPU ${targets[0]}`;
+            } else {
+                label.textContent = `${selectedNodeId} / ${targets.length} GPUs`;
+            }
 
             const selectedDate = document.getElementById('reservation-date').value;
             const list = document.getElementById('reservation-list');
-            const reservations = getGpuReservations(selectedNodeId, selectedGpuIndex)
-                .filter((item) => !selectedDate || formatDateInput(new Date(item.start)) === selectedDate);
+            const reservations = targets.flatMap((gpuIdx) => (
+                getGpuReservations(selectedNodeId, gpuIdx)
+                    .filter((item) => !selectedDate || formatDateInput(new Date(item.start)) === selectedDate)
+                    .map((item) => ({ ...item, gpuIdx }))
+            )).sort((a, b) => new Date(a.start) - new Date(b.start));
 
             if (!reservations.length) {
                 list.innerHTML = `<div class="reservation-time">${t('reservation.noneForDate')}</div>`;
@@ -1685,22 +1818,24 @@
                 const purpose = item.purpose ? `<div class="reservation-purpose">${escapeHtml(item.purpose)}</div>` : '';
                 return `
                     <div class="reservation-item ${stateClass}">
+                        <input class="reservation-select" type="checkbox" data-gpu-idx="${escapeHtml(item.gpuIdx)}" data-reservation-id="${escapeHtml(item.id)}">
                         <div>
                             <div class="reservation-user">${escapeHtml(item.user)}</div>
-                            <div class="reservation-time">${formatClock(item.start)} - ${formatClock(item.end)}</div>
+                            <div class="reservation-time">GPU ${escapeHtml(item.gpuIdx)} · ${formatReservationDate(item.start)} ${formatClock(item.start)} - ${formatClock(item.end)}</div>
                             ${purpose}
                         </div>
-                        <button class="reservation-delete" onclick="deleteGpuReservation('${escapeHtml(item.id)}')">${t('actions.delete')}</button>
+                        <button class="reservation-delete" onclick="deleteGpuReservation('${escapeHtml(item.id)}', '${escapeHtml(item.gpuIdx)}')">${t('actions.delete')}</button>
                     </div>
                 `;
             }).join('');
         }
 
         async function saveGpuReservation() {
-            if (!selectedNodeId || selectedGpuIndex === null) return;
+            if (!selectedNodeId) return;
             const message = document.getElementById('reservation-message');
             message.className = 'reservation-message';
             message.textContent = '';
+            const targets = getSelectedReservationTargets();
 
             const dateValue = document.getElementById('reservation-date').value;
             const start = buildLocalDate(dateValue, document.getElementById('reservation-start').value);
@@ -1708,7 +1843,7 @@
             const user = document.getElementById('reservation-user').value.trim();
             const purpose = document.getElementById('reservation-purpose').value.trim();
 
-            if (!start || !end || !user) {
+            if (!start || !end || !user || !targets.length) {
                 message.className = 'reservation-message error';
                 message.textContent = t('reservation.required');
                 return;
@@ -1720,24 +1855,31 @@
             }
 
             const nodeId = selectedNodeId;
-            const gpuIdx = selectedGpuIndex;
             try {
-                const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/${encodeURIComponent(gpuIdx)}`, {
+                const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/batch`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
+                        gpu_indices: targets,
                         user,
                         purpose,
                         start: start.toISOString(),
                         end: end.toISOString()
                     })
                 });
-                if (res.status === 409) throw new Error(t('reservation.overlap'));
+                if (res.status === 409) {
+                    let detail = null;
+                    try { detail = (await res.json()).detail; } catch (parseError) {}
+                    if (detail && detail.gpu_idx) throw new Error(t('reservation.overlapGpu', { gpu: detail.gpu_idx }));
+                    throw new Error(t('reservation.overlap'));
+                }
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const body = await res.json();
                 if (!globalNodes[nodeId].gpu_reservations) globalNodes[nodeId].gpu_reservations = {};
-                if (!globalNodes[nodeId].gpu_reservations[gpuIdx]) globalNodes[nodeId].gpu_reservations[gpuIdx] = [];
-                globalNodes[nodeId].gpu_reservations[gpuIdx].push(body.reservation);
+                Object.entries(body.reservations || {}).forEach(([gpuIdx, reservation]) => {
+                    if (!globalNodes[nodeId].gpu_reservations[gpuIdx]) globalNodes[nodeId].gpu_reservations[gpuIdx] = [];
+                    globalNodes[nodeId].gpu_reservations[gpuIdx].push(reservation);
+                });
                 document.getElementById('reservation-purpose').value = '';
                 message.textContent = t('reservation.saved');
             } catch (e) {
@@ -1749,11 +1891,55 @@
             renderNodes();
         }
 
-        async function deleteGpuReservation(reservationId) {
-            if (!selectedNodeId || selectedGpuIndex === null) return;
+        function getSelectedReservationDeleteItems() {
+            return [...document.querySelectorAll('.reservation-select:checked')].map((input) => ({
+                gpu_idx: input.dataset.gpuIdx,
+                reservation_id: input.dataset.reservationId
+            })).filter((item) => item.gpu_idx && item.reservation_id);
+        }
+
+        async function deleteSelectedReservations() {
+            if (!selectedNodeId) return;
+            const message = document.getElementById('reservation-message');
+            message.className = 'reservation-message';
+            message.textContent = '';
+            const items = getSelectedReservationDeleteItems();
+            if (!items.length) {
+                message.className = 'reservation-message error';
+                message.textContent = t('reservation.noDeleteSelection');
+                return;
+            }
+            if (!window.confirm(t('reservation.deleteSelectedConfirm', { count: items.length }))) return;
+            const nodeId = selectedNodeId;
+            try {
+                const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/batch-delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items })
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const body = await res.json();
+                (body.deleted || []).forEach((item) => {
+                    const reservations = globalNodes[nodeId]?.gpu_reservations?.[item.gpu_idx] || [];
+                    globalNodes[nodeId].gpu_reservations[item.gpu_idx] = reservations.filter((reservation) => reservation.id !== item.reservation_id);
+                    if (!globalNodes[nodeId].gpu_reservations[item.gpu_idx].length) {
+                        delete globalNodes[nodeId].gpu_reservations[item.gpu_idx];
+                    }
+                });
+                message.textContent = t('reservation.deletedSelected', { count: body.deleted_count || items.length });
+            } catch (e) {
+                message.className = 'reservation-message error';
+                message.textContent = t('reservation.deleteFailed') + e.message;
+                return;
+            }
+            renderSelectedReservations();
+            renderNodes();
+        }
+
+        async function deleteGpuReservation(reservationId, gpuIdx = selectedGpuIndex) {
+            if (!selectedNodeId || gpuIdx === null) return;
             if (!window.confirm(t('reservation.deleteConfirm'))) return;
             const nodeId = selectedNodeId;
-            const gpuIdx = selectedGpuIndex;
             try {
                 const res = await adminFetch(`/api/meta/reservations/${encodeURIComponent(nodeId)}/${encodeURIComponent(gpuIdx)}/${encodeURIComponent(reservationId)}`, {
                     method: 'DELETE'
@@ -1767,6 +1953,9 @@
             }
             const reservations = globalNodes[nodeId]?.gpu_reservations?.[gpuIdx] || [];
             globalNodes[nodeId].gpu_reservations[gpuIdx] = reservations.filter((item) => item.id !== reservationId);
+            if (!globalNodes[nodeId].gpu_reservations[gpuIdx].length) {
+                delete globalNodes[nodeId].gpu_reservations[gpuIdx];
+            }
             renderSelectedReservations();
             renderNodes();
         }
@@ -1774,6 +1963,7 @@
         let globalNodes = {};
         let selectedNodeId = null;
         let selectedGpuIndex = null;
+        let selectedReservationGpuIndices = [];
         let currentCharts = {};
         let compareAll = false;
 
@@ -1806,6 +1996,7 @@
         function closeDetails() {
             selectedNodeId = null;
             selectedGpuIndex = null;
+            selectedReservationGpuIndices = [];
             document.getElementById('chart-panel').classList.remove('active');
             document.getElementById('gpu-reservation-container').style.display = 'none';
             renderNodes();
@@ -1859,7 +2050,8 @@
                 renderNodes();
                 if (selectedNodeId && globalNodes[selectedNodeId]) {
                     fetchHistory(selectedNodeId);
-                    if (selectedGpuIndex !== null) renderSelectedReservations();
+                    renderReservationTargets();
+                    renderSelectedReservations();
                 }
             } catch (e) {
                 console.error("Failed to fetch nodes:", e);
@@ -2081,13 +2273,17 @@
                         document.getElementById('gpu-occupancy-container').style.display = 'flex';
                         document.getElementById('gpu-occupant-input').value = getGpuOccupant(id, gpuIdx);
                         document.getElementById('gpu-reservation-container').style.display = 'block';
+                        setReservationTargets(id, gpuIdx);
                         setReservationDefaults();
                         renderSelectedReservations();
                     } else {
                         document.getElementById('chart-back-link').style.display = 'none';
                         document.getElementById('compare-toggle-container').style.display = 'flex';
                         document.getElementById('gpu-occupancy-container').style.display = 'none';
-                        document.getElementById('gpu-reservation-container').style.display = 'none';
+                        document.getElementById('gpu-reservation-container').style.display = 'block';
+                        setReservationTargets(id, null);
+                        setReservationDefaults();
+                        renderSelectedReservations();
                     }
                     requestAnimationFrame(() => requestAnimationFrame(() => fetchHistory(id)));
                 }
